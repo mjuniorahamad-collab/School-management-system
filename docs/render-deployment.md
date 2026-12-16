@@ -10,3 +10,5 @@ Production runs on Render in the **Singapore** region as the web service
 
 Migrations and production bootstrap are explicit manual steps. They never run
 on app boot. See `docs/operations-runbook.md` for the guarded commands.
+
+Auto-deploy last verified: 2026-12-16.
