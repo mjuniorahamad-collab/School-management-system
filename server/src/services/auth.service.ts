@@ -18,7 +18,6 @@ import {
 } from "../lib/ApiError.js"
 import { getPrisma } from "../lib/database.js"
 import { recordAuditAfterCommit } from "../modules/audit-logs/audit-log.service.js"
-import { resolveRolePermissions } from "./permission.service.js"
 import type { AuthUser } from "../types/auth.js"
 
 export interface LoginInput {
@@ -269,27 +268,36 @@ export async function loadPrincipalContext(
 ): Promise<PrincipalContext> {
   const prisma = await requirePrisma()
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      status: true,
-      schoolId: true,
-    },
-  })
+  // Run the identity and membership reads in parallel, and load the role's
+  // permissions with the membership so authentication is 2 round trips after
+  // the session lookup instead of 4 sequential queries.
+  const [user, memberships] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        status: true,
+        schoolId: true,
+      },
+    }),
+    // `createdAt asc` makes the default-selection fallback deterministic.
+    prisma.tenantMembership.findMany({
+      where: { userId, status: "ACTIVE" },
+      include: {
+        school: { select: { id: true, name: true, status: true } },
+        role: {
+          select: {
+            name: true,
+            rolePermissions: { select: { permission: { select: { code: true } } } },
+          },
+        },
+      },
+      orderBy: { createdAt: "asc" },
+    }),
+  ])
   if (!user) throw new ApiError(500, INTERNAL_ERROR, "Authenticated user no longer exists")
-
-  // `createdAt asc` makes the default-selection fallback deterministic.
-  const memberships = await prisma.tenantMembership.findMany({
-    where: { userId, status: "ACTIVE" },
-    include: {
-      school: { select: { id: true, name: true, status: true } },
-      role: { select: { name: true } },
-    },
-    orderBy: { createdAt: "asc" },
-  })
 
   const membershipList = toMemberships(memberships)
 
@@ -299,12 +307,10 @@ export async function loadPrincipalContext(
     if (!membership) {
       throw forbiddenError("You do not have access to that school")
     }
-    const principal = await resolveRolePermissions(membership.roleId)
     return {
       user: toAuthUserSource(user),
       school: tenantFromSchool(membership.school),
-      roles: principal.roles,
-      permissions: principal.permissions,
+      ...principalFromRole(membership.role),
       memberships: membershipList,
     }
   }
@@ -325,14 +331,28 @@ export async function loadPrincipalContext(
   const selected =
     (user.schoolId ? memberships.find((m) => m.schoolId === user.schoolId) : undefined) ??
     memberships[0]
-  const principal = await resolveRolePermissions(selected.roleId)
   return {
     user: toAuthUserSource(user),
     school: tenantFromSchool(selected.school),
-    roles: principal.roles,
-    permissions: principal.permissions,
+    ...principalFromRole(selected.role),
     memberships: membershipList,
   }
+}
+
+interface RoleWithPermissions {
+  name: string
+  rolePermissions: { permission: { code: string } }[]
+}
+
+function principalFromRole(role: RoleWithPermissions): {
+  roles: string[]
+  permissions: Set<string>
+} {
+  const permissions = new Set<string>()
+  for (const rolePermission of role.rolePermissions) {
+    permissions.add(rolePermission.permission.code)
+  }
+  return { roles: [role.name], permissions }
 }
 
 interface ActiveMembershipRow {

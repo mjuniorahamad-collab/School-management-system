@@ -34,6 +34,11 @@ type Tx = Prisma.TransactionClient
 
 const EXPORT_LIMIT = 10_000
 
+// Remote/pooled databases add ~300ms per query. Admission and placement writes
+// run many sequential statements inside one interactive transaction, so the
+// Prisma default 5s timeout is too tight. Keep maxWait bounded for the pool.
+const WRITE_TRANSACTION_OPTIONS = { maxWait: 20_000, timeout: 60_000 }
+
 async function requirePrisma(): Promise<PrismaClient> {
   const prisma = await getPrisma()
   if (!prisma) throw new Error("Database is not configured")
@@ -92,9 +97,12 @@ export async function createStudent(
   const admissionDate = input.admissionDate ? toUtcDate(input.admissionDate) : startOfTodayUtc()
   const guardians = normalizeGuardianPrimaries(input.guardians)
 
-  const session = await resolveActiveSession(prisma, schoolId, input.academicSessionId)
-  const { classId, sectionId } = await resolveClassAndSection(prisma, schoolId, input.classId, input.sectionId)
-  const auditActor = await resolveAuditActor(prisma, schoolId, actor)
+  const [session, resolvedPlacement, auditActor] = await Promise.all([
+    resolveActiveSession(prisma, schoolId, input.academicSessionId),
+    resolveClassAndSection(prisma, schoolId, input.classId, input.sectionId),
+    resolveAuditActor(prisma, schoolId, actor),
+  ])
+  const { classId, sectionId } = resolvedPlacement
 
   try {
     const created = await prisma.$transaction(async (tx) => {
@@ -194,7 +202,7 @@ export async function createStudent(
       })
 
       return student
-    })
+    }, WRITE_TRANSACTION_OPTIONS)
 
     return getStudentById(created.id, schoolId)
   } catch (error) {
@@ -356,7 +364,7 @@ export async function updateStudent(
         : `Updated student record`,
       diff: diffFields.length > 0 ? { fields: diffFields } : null,
     })
-  })
+  }, WRITE_TRANSACTION_OPTIONS)
 
   return getStudentById(id, schoolId)
 }
