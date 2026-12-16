@@ -1,3 +1,4 @@
+// Auto-deploy verification note: comment-only change, no runtime effect.
 import type { Server } from "node:http"
 import { createApp } from "./app.js"
 import { env } from "./config/env.js"
