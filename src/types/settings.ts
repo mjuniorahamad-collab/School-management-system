@@ -10,6 +10,8 @@
  * which stays behind `settings:view`.
  *
  * Mirrors `BrandingResponse` in server/src/modules/settings/setting.types.ts.
+ * `feeCurrency` is included so money formatters use the tenant's configured
+ * currency; all other operational settings stay behind `settings:view`.
  * Every optional field is `string | null` because the server normalises an unset
  * key/value row to `null`; `null` means "this tenant has not set it" and must
  * render as absent, never as a fallback value belonging to another school.
@@ -26,6 +28,11 @@ export interface BrandingResponse {
   state: string | null
   postalCode: string | null
   country: string | null
+  /**
+   * Tenant currency code used to format money across the app. Optional because
+   * frozen report-card snapshots reuse the identity shape without it.
+   */
+  feeCurrency?: string
 }
 
 /**

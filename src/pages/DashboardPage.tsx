@@ -12,6 +12,7 @@ import { FeeCollectionStatus } from "@/components/dashboard/FeeCollectionStatus"
 import { BirthdayStudents } from "@/components/dashboard/BirthdayStudents"
 import { RecentActivity } from "@/components/dashboard/RecentActivity"
 import { useDashboardStats } from "@/hooks/useDashboardData"
+import { useAuth } from "@/auth/useAuth"
 import type { DashboardStatTone } from "@/types/dashboard"
 
 const STAT_PRESENTATION: Record<
@@ -25,13 +26,17 @@ const STAT_PRESENTATION: Record<
 }
 
 export function DashboardPage() {
+  const { can } = useAuth()
+  const canViewFees = can("fees:view")
   const { data: stats, isPending, isError } = useDashboardStats()
+  const visibleStats = stats?.filter((stat) => canViewFees || stat.id !== "fees-collection")
+  const statCount = canViewFees ? 4 : 3
 
   return (
     <PageContainer>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {isPending &&
-          Array.from({ length: 4 }).map((_, index) => (
+          Array.from({ length: statCount }).map((_, index) => (
             <div key={index} className="rounded-xl bg-card p-4 ring-1 ring-foreground/10">
               <div className="h-4 w-24 animate-pulse rounded bg-muted" />
               <div className="mt-3 h-7 w-28 animate-pulse rounded bg-muted" />
@@ -39,7 +44,7 @@ export function DashboardPage() {
             </div>
           ))}
         {isError && <div className="sr-only">Could not load dashboard statistics.</div>}
-        {stats?.map((stat) => (
+        {visibleStats?.map((stat) => (
           <StatCard key={stat.id} stat={stat} presentation={STAT_PRESENTATION[stat.id]} />
         ))}
       </div>
@@ -47,8 +52,12 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
         <AttendanceOverview className="xl:col-span-2" />
         <TopPerformingClasses />
-        <FeesCollectionCard className="xl:col-span-2" />
-        <FeeCollectionStatus />
+        {canViewFees && (
+          <>
+            <FeesCollectionCard className="xl:col-span-2" />
+            <FeeCollectionStatus />
+          </>
+        )}
         <RecentStudents className="xl:col-span-2" />
         <UpcomingEvents />
         <QuickActions className="xl:col-span-1" />

@@ -1,28 +1,82 @@
-const inrFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 0,
-})
+const DEFAULT_CURRENCY = "INR"
+
+let activeCurrency = DEFAULT_CURRENCY
+const currencyListeners = new Set<() => void>()
+
+export function normalizeCurrency(code: string | null | undefined): string {
+  const normalized = (code ?? "").trim().toUpperCase()
+  return /^[A-Z]{3}$/.test(normalized) ? normalized : DEFAULT_CURRENCY
+}
+
+export function getCurrency(): string {
+  return activeCurrency
+}
+
+export function setCurrency(code: string | null | undefined): void {
+  const next = normalizeCurrency(code)
+  if (next === activeCurrency) return
+  activeCurrency = next
+  for (const listener of currencyListeners) listener()
+}
+
+export function subscribeCurrency(listener: () => void): () => void {
+  currencyListeners.add(listener)
+  return () => currencyListeners.delete(listener)
+}
+
+function localeForCurrency(code: string): string {
+  if (code === "INR") return "en-IN"
+  if (code === "PKR") return "en-PK"
+  return "en-US"
+}
+
+function currencyLabelFor(code: string): string {
+  if (code === "INR" || code === "PKR") return "Rupees"
+  if (code === "USD") return "Dollars"
+  if (code === "EUR") return "Euros"
+  if (code === "GBP") return "Pounds"
+  return code
+}
+
+function buildCurrencyFormatter(compact: boolean): Intl.NumberFormat {
+  return new Intl.NumberFormat(localeForCurrency(activeCurrency), {
+    style: "currency",
+    currency: activeCurrency,
+    ...(compact ? { notation: "compact", maximumFractionDigits: 1 } : { maximumFractionDigits: 0 }),
+  })
+}
+
+let cachedCurrency = ""
+let cachedFormatter: Intl.NumberFormat | null = null
+let cachedCompactFormatter: Intl.NumberFormat | null = null
+
+function getFormatter(compact: boolean): Intl.NumberFormat {
+  if (cachedCurrency !== activeCurrency) {
+    cachedCurrency = activeCurrency
+    cachedFormatter = null
+    cachedCompactFormatter = null
+  }
+  if (compact) {
+    if (!cachedCompactFormatter) cachedCompactFormatter = buildCurrencyFormatter(true)
+    return cachedCompactFormatter
+  }
+  if (!cachedFormatter) cachedFormatter = buildCurrencyFormatter(false)
+  return cachedFormatter
+}
 
 const numberFormatter = new Intl.NumberFormat("en-IN")
 
+/** Formats a money value in the tenant's configured currency (INR by default). */
 export function formatINR(value: number): string {
-  return inrFormatter.format(value)
+  return getFormatter(false).format(value)
 }
 
 export function formatNumber(value: number): string {
   return numberFormatter.format(value)
 }
 
-const compactInrFormatter = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  notation: "compact",
-  maximumFractionDigits: 1,
-})
-
 export function formatINRCompact(value: number): string {
-  return compactInrFormatter.format(value)
+  return getFormatter(true).format(value)
 }
 
 export function formatPercent(value: number, fractionDigits = 0): string {
@@ -99,10 +153,8 @@ export function getInitials(name: string): string {
  * Indian numbering (lakh/crore) because that is the target market of the school
  * fee documents these appear on.
  *
- * The currency word is the SAME hardcoded INR assumption `formatINR` above already
- * makes. It is deliberately not a second currency system: SchoolSetting.feeCurrency
- * exists but reaches no DTO, and switching the app's money formatting is a billing
- * change, not a print change. Both must be revisited together.
+ * The currency label follows the same tenant currency setting as `formatINR`.
+ * The number words stay in the Indian lakh/crore system.
  */
 
 const ONES = [
@@ -157,12 +209,13 @@ function singularCurrency(label: string): string {
  * Rounds to the nearest rupee to match `formatINR`'s `maximumFractionDigits: 0`,
  * so the words and the printed figure can never disagree.
  */
-export function formatAmountInWords(value: number, currencyLabel = "Rupees"): string {
-  if (!Number.isFinite(value)) return `${currencyLabel} only`
+export function formatAmountInWords(value: number, currencyLabel?: string): string {
+  const labelForWords = currencyLabel ?? currencyLabelFor(activeCurrency)
+  if (!Number.isFinite(value)) return `${labelForWords} only`
 
   const negative = value < 0
   const rounded = Math.abs(Math.round(value))
-  const label = rounded === 1 ? singularCurrency(currencyLabel) : currencyLabel
+  const label = rounded === 1 ? singularCurrency(labelForWords) : labelForWords
 
   if (rounded === 0) return `Zero ${label} only`
 

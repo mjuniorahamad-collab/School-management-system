@@ -18,7 +18,11 @@ export function useUpdateSettings() {
       queryClient.invalidateQueries({ queryKey: ["settings"] })
       // The chrome branding projection (sidebar/header) derives from the same
       // SchoolSetting rows; refresh it alongside so edits apply immediately.
-      if (payload.schoolName !== undefined || payload.tagline !== undefined) {
+      if (
+        payload.schoolName !== undefined ||
+        payload.tagline !== undefined ||
+        payload.feeCurrency !== undefined
+      ) {
         queryClient.invalidateQueries({ queryKey: ["branding"] })
       }
       toast.success("Settings saved")

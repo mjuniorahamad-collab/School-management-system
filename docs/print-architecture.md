@@ -254,13 +254,10 @@ Neither suite can prove a printed page looks right. Before any release that
 includes a new artifact, print it once in Chrome or Edge and check orientation,
 page breaks, header repetition and that no screen chrome leaked onto the page.
 
-## Known data gap
+## Currency
 
-`SchoolSetting.feeCurrency` defaults to `"USD"`, but the financial artifacts
-render with `formatINR`. The printed currency symbol and the tenant's configured
-currency can therefore disagree, and the tenant has no way to change the
-formatter from the UI. This is a real bug in the fee module, not a print-layer
-one; it is reported rather than fixed here because choosing between a tenant
-setting and a hard-coded INR is a business decision (see AGENTS.md §0), and
-changing the formatter would alter the Invoice and Receipt that finance
-already reconciles against.
+`SchoolSetting.feeCurrency` (default `"INR"`) is exposed on `GET /branding` as
+`feeCurrency`. The app shell applies it to the shared money formatter, so fee
+screens, reports and printed Invoice/Receipt documents all render in the
+tenant's configured currency. The server-side dashboard fees KPI uses the same
+setting.
