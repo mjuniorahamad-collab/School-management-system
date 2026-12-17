@@ -37,8 +37,9 @@ describe("branding projection value normalisation", () => {
 
 describe("BrandingResponse shape", () => {
   // Locks the deliberate narrowness of the projection. The endpoint is
-  // requireAuth-only and reachable by portal parents, so operational settings must
-  // never be added here; they stay behind `settings:view`.
+  // requireAuth-only and reachable by portal parents, so only identity, public
+  // contact details and the display currency (`feeCurrency`) may be projected;
+  // all other operational settings stay behind `settings:view`.
   const EXPECTED_KEYS = [
     "addressLine1",
     "addressLine2",
@@ -46,6 +47,7 @@ describe("BrandingResponse shape", () => {
     "contactEmail",
     "contactPhone",
     "country",
+    "feeCurrency",
     "postalCode",
     "schoolName",
     "schoolShortName",
@@ -69,6 +71,7 @@ describe("BrandingResponse shape", () => {
       state: null,
       postalCode: "560001",
       country: "India",
+      feeCurrency: "INR",
     }
 
     expect(Object.keys(fixture).sort()).toEqual([...EXPECTED_KEYS].sort())

@@ -16,15 +16,17 @@ export interface SettingsResponse {
  * The contact block is included deliberately: these are the school's own public
  * contact details, printed on every receipt, invoice and report a family or
  * visitor receives, so exposing them to an authenticated user of the same tenant
- * discloses nothing they could not already read. Operational settings
- * (grading, attendance, timetable, fees, currency, colours) are NOT projected
- * here and stay behind `settings:view`.
+ * discloses nothing they could not already read. `feeCurrency` is also included
+ * (normalized to an ISO code) so every authenticated client formats money in
+ * the tenant's configured currency. All other operational settings (grading,
+ * attendance, timetable, fee rules, colours) stay behind `settings:view`.
  *
  * Every optional field is `string | null` rather than `string | undefined`: the
  * key/value store persists an unset key as `""`, so the service normalises every
  * blank to `null` and clients can distinguish "not set" without string sniffing.
  *
- * Alias of `SchoolBranding`: the report-card snapshot freezes the exact same
- * projection through `readBranding`, so the two must never drift.
+ * Extends `SchoolBranding`: the report-card snapshot freezes the same identity
+ * projection through `readBranding` WITHOUT `feeCurrency`, so existing
+ * snapshots keep their frozen shape and hash.
  */
-export type BrandingResponse = SchoolBranding
+export type BrandingResponse = SchoolBranding & { feeCurrency: string }

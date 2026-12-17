@@ -22,10 +22,19 @@ dashboardRouter.use(requireAuth)
 
 dashboardRouter.get("/stats", requirePermission("dashboard:view"), getStatsHandler)
 dashboardRouter.get("/attendance", requirePermission("dashboard:view"), getAttendanceHandler)
-dashboardRouter.get("/fees", requirePermission("dashboard:view"), getFeeAnalyticsHandler)
+// Fee figures require BOTH `dashboard:view` and `fees:view` (each guard is ANY
+// over its single code, so stacking enforces the intersection); roles such as
+// TEACHER get the dashboard but must not see school-wide fee totals.
+dashboardRouter.get(
+  "/fees",
+  requirePermission("dashboard:view"),
+  requirePermission("fees:view"),
+  getFeeAnalyticsHandler,
+)
 dashboardRouter.get(
   "/fee-status",
   requirePermission("dashboard:view"),
+  requirePermission("fees:view"),
   getFeeCollectionStatusHandler,
 )
 dashboardRouter.get("/top-classes", requirePermission("dashboard:view"), getTopClassesHandler)

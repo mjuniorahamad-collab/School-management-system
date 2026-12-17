@@ -13,6 +13,17 @@ export function roundMoney(value: number): number {
   return Math.round((value + Number.EPSILON) * 100) / 100
 }
 
+/** Formats a money total in the tenant currency (server-side dashboard KPI). */
+export function formatCurrency(value: number, currency: string): string {
+  const code = /^[A-Z]{3}$/.test(currency) ? currency : "INR"
+  const locale = code === "INR" ? "en-IN" : code === "PKR" ? "en-PK" : "en-US"
+  return new Intl.NumberFormat(locale, {
+    style: "currency",
+    currency: code,
+    maximumFractionDigits: 0,
+  }).format(value)
+}
+
 /**
  * Coerces a Prisma Decimal (or string/raw number) to a JS number. Prisma returns
  * DECIMAL columns as Decimal objects whose `toString()` is the exact value.

@@ -2,6 +2,7 @@ import type { RequestHandler } from "express"
 import { ok } from "../../lib/response.js"
 import { parseWithZod } from "../../lib/validation.js"
 import type { AuthUser } from "../../types/auth.js"
+import { hasPermission } from "../../auth/hasPermission.js"
 import { attendanceQuerySchema, feesQuerySchema } from "./dashboard.schema.js"
 import * as dashboardService from "./dashboard.service.js"
 
@@ -12,7 +13,9 @@ function extractSchoolId(req: { auth?: AuthUser }): string {
 
 export const getStatsHandler: RequestHandler = async (req, res) => {
   const schoolId = extractSchoolId(req)
-  res.json(ok(await dashboardService.getStats(schoolId)))
+  const auth = req.auth!
+  const includeFees = hasPermission(auth.roles, new Set(auth.permissions), ["fees:view"])
+  res.json(ok(await dashboardService.getStats(schoolId, { includeFees })))
 }
 
 export const getAttendanceHandler: RequestHandler = async (req, res) => {

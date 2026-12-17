@@ -195,6 +195,30 @@ export async function readReportCardSignatories(
 }
 
 // ────────────────────────────────────────────────────────────────────────────
+// Fee currency
+// ────────────────────────────────────────────────────────────────────────────
+
+/** SchoolSetting key holding the tenant's display/formatting currency code. */
+export const FEE_CURRENCY_SETTING_KEY = "feeCurrency"
+
+/** Default matches the app's historical INR formatting. */
+export const DEFAULT_FEE_CURRENCY = "INR"
+
+/** Parses a stored ISO currency code; anything invalid falls back to INR. */
+export function parseFeeCurrency(raw: string | null | undefined): string {
+  const normalized = (raw ?? "").trim().toUpperCase()
+  return /^[A-Z]{3}$/.test(normalized) ? normalized : DEFAULT_FEE_CURRENCY
+}
+
+/** Reads the tenant's currency for server-side money formatting. */
+export async function readFeeCurrency(
+  client: SettingClient,
+  schoolId: string,
+): Promise<string> {
+  return parseFeeCurrency(await readSchoolSetting(client, schoolId, FEE_CURRENCY_SETTING_KEY))
+}
+
+// ────────────────────────────────────────────────────────────────────────────
 // School identity / branding projection (shared by Settings and report cards)
 // ────────────────────────────────────────────────────────────────────────────
 
@@ -289,7 +313,9 @@ type BrandingClient =
 /**
  * Reads the tenant's branding projection inside or outside a transaction. The
  * single authoritative resolution point for the school identity frozen into a
- * report card and rendered by the print letterhead.
+ * report card and rendered by the print letterhead. Currency is deliberately
+ * NOT part of this projection (it is not frozen into report-card snapshots);
+ * the chrome branding endpoint adds it separately.
  */
 export async function readBranding(
   client: BrandingClient,
