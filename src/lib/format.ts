@@ -26,12 +26,11 @@ export function subscribeCurrency(listener: () => void): () => void {
 
 function localeForCurrency(code: string): string {
   if (code === "INR") return "en-IN"
-  if (code === "PKR") return "en-PK"
   return "en-US"
 }
 
 function currencyLabelFor(code: string): string {
-  if (code === "INR" || code === "PKR") return "Rupees"
+  if (code === "INR") return "Rupees"
   if (code === "USD") return "Dollars"
   if (code === "EUR") return "Euros"
   if (code === "GBP") return "Pounds"
