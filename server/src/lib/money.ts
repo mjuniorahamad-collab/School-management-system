@@ -16,7 +16,7 @@ export function roundMoney(value: number): number {
 /** Formats a money total in the tenant currency (server-side dashboard KPI). */
 export function formatCurrency(value: number, currency: string): string {
   const code = /^[A-Z]{3}$/.test(currency) ? currency : "INR"
-  const locale = code === "INR" ? "en-IN" : code === "PKR" ? "en-PK" : "en-US"
+  const locale = code === "INR" ? "en-IN" : "en-US"
   return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: code,
