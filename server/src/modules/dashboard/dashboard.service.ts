@@ -1,5 +1,6 @@
 import { getPrisma } from "../../lib/database.js"
-import { toMoney } from "../../lib/money.js"
+import { formatCurrency, toMoney } from "../../lib/money.js"
+import { readFeeCurrency } from "../../lib/school-settings.js"
 import {
   computeClassRanking,
   dateOnlyMonthKey,
@@ -89,8 +90,12 @@ async function getActiveSessionId(prisma: PrismaClient, schoolId: string): Promi
 
 // ─── Stats ─────────────────────────────────────────────────────────────────
 
-export async function getStats(schoolId: string): Promise<DashboardStatsResult> {
+export async function getStats(
+  schoolId: string,
+  options: { includeFees?: boolean } = {},
+): Promise<DashboardStatsResult> {
   const prisma = await requirePrisma()
+  const includeFees = options.includeFees ?? true
   const now = new Date()
   const currentMonthStart = startOfMonth(now)
   const priorMonthStart = startOfMonth(new Date(now.getFullYear(), now.getMonth() - 1, 1))
@@ -143,24 +148,28 @@ export async function getStats(schoolId: string): Promise<DashboardStatsResult> 
     prisma.class.count({
       where: { schoolId, createdAt: { gte: priorMonthStart, lt: currentMonthStart } },
     }),
-    prisma.feePayment.aggregate({
-      where: {
-        schoolId,
-        paymentDate: { gte: feeMonthToDate.current.from, lte: feeMonthToDate.current.to },
-      },
-      _sum: { amount: true },
-    }),
-    prisma.feePayment.aggregate({
-      where: {
-        schoolId,
-        paymentDate: { gte: feeMonthToDate.prior.from, lte: feeMonthToDate.prior.to },
-      },
-      _sum: { amount: true },
-    }),
+    includeFees
+      ? prisma.feePayment.aggregate({
+          where: {
+            schoolId,
+            paymentDate: { gte: feeMonthToDate.current.from, lte: feeMonthToDate.current.to },
+          },
+          _sum: { amount: true },
+        })
+      : Promise.resolve({ _sum: { amount: null } }),
+    includeFees
+      ? prisma.feePayment.aggregate({
+          where: {
+            schoolId,
+            paymentDate: { gte: feeMonthToDate.prior.from, lte: feeMonthToDate.prior.to },
+          },
+          _sum: { amount: true },
+        })
+      : Promise.resolve({ _sum: { amount: null } }),
   ])
 
   let sessionCollected = 0
-  if (sessionId) {
+  if (includeFees && sessionId) {
     const result = await prisma.feePayment.aggregate({
       where: {
         schoolId,
@@ -170,9 +179,9 @@ export async function getStats(schoolId: string): Promise<DashboardStatsResult> 
     })
     sessionCollected = toMoney(result._sum.amount ?? 0)
   }
+  const feeCurrency = includeFees ? await readFeeCurrency(prisma, schoolId) : "INR"
 
-  return {
-    stats: [
+  const stats: DashboardStatsResult["stats"] = [
       {
         id: "total-students",
         label: "Total Students",
@@ -194,18 +203,20 @@ export async function getStats(schoolId: string): Promise<DashboardStatsResult> 
         trendPercent: trendPercent(newClassesThisMonth, newClassesLastMonth),
         comparison: "vs last month",
       },
-      {
-        id: "fees-collection",
-        label: "Fees Collection",
-        value: `₹${sessionCollected.toLocaleString("en-IN")}`,
-        trendPercent: trendPercent(
-          toMoney(collectedThisMonth._sum.amount ?? 0),
-          toMoney(collectedLastMonth._sum.amount ?? 0),
-        ),
-        comparison: "vs last month",
-      },
-    ],
+    ]
+  if (includeFees) {
+    stats.push({
+      id: "fees-collection",
+      label: "Fees Collection",
+      value: formatCurrency(sessionCollected, feeCurrency),
+      trendPercent: trendPercent(
+        toMoney(collectedThisMonth._sum.amount ?? 0),
+        toMoney(collectedLastMonth._sum.amount ?? 0),
+      ),
+      comparison: "vs last month",
+    })
   }
+  return { stats }
 }
 
 // ─── Attendance ────────────────────────────────────────────────────────────
