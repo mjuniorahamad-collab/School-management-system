@@ -68,6 +68,9 @@ describe.skipIf(!TEST_DATABASE_URL)("Tenant branding projection (integration)", 
     await prisma.schoolSetting.create({
       data: { schoolId: schoolA.id, key: "tagline", value: "Learn. Grow. Shine." },
     })
+    await prisma.schoolSetting.create({
+      data: { schoolId: schoolA.id, key: "feeCurrency", value: "PKR" },
+    })
 
     // School A's public contact block, as the print letterhead consumes it.
     // `addressLine2` is stored as "" and `state` as whitespace only: the key/value
@@ -158,6 +161,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Tenant branding projection (integration)", 
     const res = await parentAAgent.get("/api/v1/branding")
     expect(res.status).toBe(200)
     expect(res.body.data).toMatchObject({
+      feeCurrency: "PKR",
       schoolShortName: "PSA",
       contactPhone: "+91 80 4000 1000",
       contactEmail: "office@portalschoola.example.com",
@@ -205,6 +209,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Tenant branding projection (integration)", 
         "contactEmail",
         "contactPhone",
         "country",
+        "feeCurrency",
         "postalCode",
         "schoolName",
         "schoolShortName",
@@ -219,7 +224,6 @@ describe.skipIf(!TEST_DATABASE_URL)("Tenant branding projection (integration)", 
       "gradingScale",
       "attendanceWorkdays",
       "timetablePeriodsPerDay",
-      "feeCurrency",
       "feeDefaultDueDay",
       "feeEnableOnlinePayments",
       "feeConcessionSelfApproval",

@@ -2,13 +2,16 @@ import { getPrisma } from "../../lib/database.js"
 import {
   CONCESSION_SELF_APPROVAL_SETTING_KEY,
   DEFAULT_CONCESSION_SELF_APPROVAL,
+  DEFAULT_FEE_CURRENCY,
   DEFAULT_REQUIRE_REPORT_CARD_PDF_ARCHIVE,
   REQUIRE_REPORT_CARD_PDF_ARCHIVE_SETTING_KEY,
   brandingText,
   parseConcessionSelfApproval,
   parseReportCardSignatoriesForRead,
+  parseFeeCurrency,
   parseRequireReportCardPdfArchive,
   readBranding,
+  readFeeCurrency,
 } from "../../lib/school-settings.js"
 import type { AuthUser } from "../../types/auth.js"
 import { recordAudit, resolveAuditActor } from "../audit-logs/audit-log.service.js"
@@ -53,7 +56,7 @@ const SETTING_DEFAULTS: Record<keyof SchoolSettings, string> = {
   timetableEndTime: "14:00",
   gradingPassPercent: "40",
   gradingScale: "100",
-  feeCurrency: "USD",
+  feeCurrency: DEFAULT_FEE_CURRENCY,
   feeDefaultDueDay: "10",
   feeEnableOnlinePayments: "true",
   // Fails SAFE: a school that never saved this key requires independent
@@ -144,7 +147,8 @@ export async function getSettings(schoolId: string): Promise<SettingsResponse> {
   const settings = {} as SchoolSettings
   for (const key of Object.keys(SETTING_DEFAULTS) as (keyof SchoolSettings)[]) {
     const raw = stored.get(key) ?? SETTING_DEFAULTS[key]
-    ;(settings as Record<string, unknown>)[key] = coerceSetting(key, raw)
+    ;(settings as Record<string, unknown>)[key] =
+      key === "feeCurrency" ? parseFeeCurrency(raw) : coerceSetting(key, raw)
   }
 
   return {
@@ -163,13 +167,17 @@ export async function getSettings(schoolId: string): Promise<SettingsResponse> {
  * Delegates to `readBranding` so the app chrome and the frozen report-card
  * snapshot project the identical shape from the identical rows.
  *
- * Only identity and the public contact block are projected. This is not a
- * settings dump: grading, attendance, timetable, fee, currency and colour
+ * Identity, the public contact block and `feeCurrency` are projected. This is
+ * not a settings dump: grading, attendance, timetable, fee rules and colour
  * settings stay behind the `settings:view` route.
  */
 export async function getBranding(schoolId: string): Promise<BrandingResponse> {
   const prisma = await requirePrisma()
-  return readBranding(prisma, schoolId)
+  const [branding, feeCurrency] = await Promise.all([
+    readBranding(prisma, schoolId),
+    readFeeCurrency(prisma, schoolId),
+  ])
+  return { ...branding, feeCurrency }
 }
 
 /**

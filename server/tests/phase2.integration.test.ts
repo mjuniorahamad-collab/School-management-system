@@ -255,7 +255,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Phase 2 (integration)", () => {
     it("tenant A settings do not leak to tenant B", async () => {
       // B seeded defaults, not A's updates.
       const b = await agentB.get("/api/v1/settings")
-      expect(b.body.data.settings.feeCurrency).toBe("USD")
+      expect(b.body.data.settings.feeCurrency).toBe("INR")
       expect(b.body.data.settings.gradingPassPercent).toBe(40)
     })
 
