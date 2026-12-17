@@ -53,6 +53,7 @@ export const navigationSections: NavSection[] = [
       { path: "/teachers", label: "Teachers", icon: Presentation, requiredPermission: "teachers:view" },
       { path: "/staff", label: "Staff", icon: UsersRound, requiredPermission: "staff:view" },
       { path: "/academic-sessions", label: "Academic Sessions", icon: GraduationCap, requiredPermission: "academic-sessions:view" },
+      { path: "/academic-calendar", label: "Academic Calendar", icon: CalendarDays, requiredPermission: "calendar:manage" },
       { path: "/classes", label: "Classes", icon: School, requiredPermission: "classes:view" },
       { path: "/sections", label: "Sections", icon: Blocks, requiredPermission: "sections:view" },
       { path: "/subjects", label: "Subjects", icon: BookOpen, requiredPermission: "subjects:view" },

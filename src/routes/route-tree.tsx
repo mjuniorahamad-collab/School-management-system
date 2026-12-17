@@ -21,6 +21,11 @@ const DashboardPage = lazy(() => import("@/pages/DashboardPage").then((m) => ({ 
 const AcademicSessionsPage = lazy(() =>
   import("@/pages/academicSessions/AcademicSessionsPage").then((m) => ({ default: m.AcademicSessionsPage })),
 )
+const AcademicCalendarPage = lazy(() =>
+  import("@/pages/academicCalendar/AcademicCalendarPage").then((m) => ({
+    default: m.AcademicCalendarPage,
+  })),
+)
 const ClassesPage = lazy(() => import("@/pages/classes/ClassesPage").then((m) => ({ default: m.ClassesPage })))
 const SectionsPage = lazy(() => import("@/pages/sections/SectionsPage").then((m) => ({ default: m.SectionsPage })))
 const SubjectsPage = lazy(() => import("@/pages/subjects/SubjectsPage").then((m) => ({ default: m.SubjectsPage })))
@@ -151,6 +156,7 @@ export const router = createBrowserRouter([
           { path: "/students/:id", element: <StudentDetailPage /> },
           { path: "/students/:id/edit", element: <StudentFormPage /> },
           { path: "/academic-sessions", element: <AcademicSessionsPage /> },
+          { path: "/academic-calendar", element: <AcademicCalendarPage /> },
           { path: "/classes", element: <ClassesPage /> },
           { path: "/sections", element: <SectionsPage /> },
           { path: "/subjects", element: <SubjectsPage /> },
