@@ -49,6 +49,7 @@ export const navigationSections: NavSection[] = [
     label: "Academics",
     items: [
       { path: "/students", label: "Students", icon: Users, requiredPermission: "students:view" },
+      { path: "/student-cards", label: "Student ID Cards", icon: CreditCard, requiredPermission: "students:update" },
       { path: "/admissions", label: "Admissions", icon: UserPlus, requiredPermission: "admissions:view" },
       { path: "/teachers", label: "Teachers", icon: Presentation, requiredPermission: "teachers:view" },
       { path: "/staff", label: "Staff", icon: UsersRound, requiredPermission: "staff:view" },

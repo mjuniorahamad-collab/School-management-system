@@ -685,6 +685,32 @@
     padding: 0;
     font-size: 9pt;
   }
+
+  /* 6j. Student ID card sheet (CR80, two-up on A4) -------------------------- */
+
+  /* Fronts print first; the backs start on a fresh page, so staff can flip the
+     card stock and run the same sheet again. Each card is exactly 85.6 × 54 mm. */
+  .print-card-sheet-face + .print-card-sheet-face {
+    break-before: page;
+  }
+
+  .print-card-sheet {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4mm;
+  }
+
+  .print-card-sheet-item {
+    width: 85.6mm;
+    height: 54mm;
+    break-inside: avoid;
+  }
+
+  .print-card-sheet .student-card-face {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }
 
 /* Wide artifacts (weekly timetable, multi-subject result sheet) opt into

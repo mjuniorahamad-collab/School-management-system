@@ -66,6 +66,11 @@ enum StudentStatus {
   GRADUATED
 }
 
+enum StudentCardStatus {
+  ACTIVE
+  REVOKED
+}
+
 enum GuardianRelationshipType {
   FATHER
   MOTHER
@@ -193,6 +198,7 @@ model School {
   transportDrivers       TransportDriver[]
   transportAssignments   TransportAssignment[]
   portalActivationTokens PortalActivationToken[]
+  studentCards           StudentCard[]
 
   academicCalendars        AcademicCalendar[]
   calendarDays             CalendarDay[]
@@ -646,10 +652,36 @@ model Student {
   transportAssignments TransportAssignment[]
   enrollmentPeriods    StudentEnrollmentPeriod[]
   reportCards          ReportCard[]
+  studentCards         StudentCard[]
 
   @@unique([schoolId, admissionNumber])
   @@index([schoolId, status])
   @@index([schoolId, lastName])
+}
+
+// QR gate-ID card token for a student (docs/qr-gate-attendance-plan.md).
+// The QR prints only the opaque `token`; personal data never enters the code.
+// One ACTIVE card per student is enforced by a partial unique index in SQL
+// (StudentCard_schoolId_studentId_active_key) — Prisma cannot model it.
+model StudentCard {
+  id              String            @id @default(uuid())
+  schoolId        String
+  studentId       String
+  token           String            @unique
+  cardNumber      String
+  status          StudentCardStatus @default(ACTIVE)
+  issuedAt        DateTime          @default(now())
+  revokedAt       DateTime?
+  createdByUserId String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, cardNumber])
+  @@index([schoolId, studentId])
+  @@index([schoolId, status])
 }
 
 model StudentEnrollment {
@@ -1858,6 +1890,7 @@ enum AuditAction {
 
 enum AuditEntityType {
   STUDENT
+  STUDENT_CARD
   GUARDIAN
   TEACHER
   STAFF

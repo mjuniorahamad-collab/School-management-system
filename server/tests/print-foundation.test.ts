@@ -308,6 +308,8 @@ describe("print documents use the scale instead of hand-written units", () => {
     "src/components/reportCards/ReportCardPrintDocument.tsx",
     "src/components/results/ResultSheetPrintDocument.tsx",
     "src/components/students/StudentProfilePrintDocument.tsx",
+    "src/components/studentCards/StudentCardFace.tsx",
+    "src/components/studentCards/StudentCardPrintDocument.tsx",
   ]
 
   it.each(documents)("hand-writes no font size in %s", (relative) => {
