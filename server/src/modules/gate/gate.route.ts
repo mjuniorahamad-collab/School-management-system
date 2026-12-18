@@ -1,12 +1,16 @@
 import { Router } from "express"
 import { requireAuth } from "../../middleware/requireAuth.js"
+import { requireGateDevice } from "../../middleware/requireGateDevice.js"
 import { requirePermission } from "../../middleware/requirePermission.js"
 import {
   deleteGateDailyTimingHandler,
   disableGateDeviceHandler,
   getEffectiveGateTimingHandler,
+  getGateKioskStatusHandler,
   getGateSettingsHandler,
   getGateTimingsHandler,
+  listGateScansHandler,
+  recordGateScanHandler,
   registerGateDeviceHandler,
   rotateGateDeviceKeyHandler,
   saveGateDailyTimingHandler,
@@ -14,9 +18,14 @@ import {
   updateGateSettingsHandler,
 } from "./gate.controller.js"
 
-// QR gate attendance settings: school-level QR opt-in, one active gate device
-// per school, weekly default timing and per-date overrides.
+// QR gate attendance: school-level QR opt-in, one active gate device per
+// school, weekly default timing, per-date overrides and kiosk scans.
 export const gateRouter: Router = Router()
+
+// Kiosk routes authenticate with the device key header instead of a user
+// session. They are registered before the user-session middleware below.
+gateRouter.get("/kiosk/status", requireGateDevice, getGateKioskStatusHandler)
+gateRouter.post("/scan", requireGateDevice, recordGateScanHandler)
 
 gateRouter.use(requireAuth)
 
@@ -52,3 +61,5 @@ gateRouter.delete(
   requirePermission("gate:manage"),
   deleteGateDailyTimingHandler,
 )
+
+gateRouter.get("/scans", requirePermission("gate:view"), listGateScansHandler)

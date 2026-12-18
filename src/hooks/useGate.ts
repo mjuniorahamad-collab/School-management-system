@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { gateService } from "@/services/gateService"
-import type { GateWeeklyTimingDto, SaveGateDailyTimingPayload } from "@/types/gate"
+import type {
+  GateScanQuery,
+  GateWeeklyTimingDto,
+  SaveGateDailyTimingPayload,
+} from "@/types/gate"
 
 const GATE_KEY = ["gate"] as const
 
@@ -117,5 +121,12 @@ export function useDeleteGateDailyTiming() {
     },
     onError: (error: Error) =>
       toast.error("Could not remove override", { description: error.message }),
+  })
+}
+
+export function useGateScans(query: GateScanQuery) {
+  return useQuery({
+    queryKey: [...GATE_KEY, "scans", query] as const,
+    queryFn: () => gateService.listScans(query),
   })
 }

@@ -1,19 +1,30 @@
 import type { RequestHandler } from "express"
 import { parseWithZod } from "../../lib/validation.js"
 import { ok } from "../../lib/response.js"
+import type { GateDeviceRequest } from "../../middleware/requireGateDevice.js"
 import type { AuthUser } from "../../types/auth.js"
 import {
   gateEffectiveQuerySchema,
+  gateKioskStatusQuerySchema,
+  gateScanSchema,
+  listGateScansQuerySchema,
   registerGateDeviceSchema,
   saveGateDailyTimingSchema,
   saveGateWeeklyTimingsSchema,
   updateGateSettingsSchema,
 } from "./gate.schema.js"
 import * as gateService from "./gate.service.js"
+import type { GateDeviceContext } from "./gate.types.js"
 
 function requireAuth(req: { auth?: AuthUser }): AuthUser {
   if (!req.auth) throw new Error("Expected authenticated request")
   return req.auth
+}
+
+function requireGateDevice(req: unknown): GateDeviceContext {
+  const device = (req as GateDeviceRequest).gateDevice
+  if (!device) throw new Error("Expected authenticated gate device")
+  return device
 }
 
 function routeParam(value: string | string[] | undefined): string {
@@ -95,4 +106,20 @@ export const deleteGateDailyTimingHandler: RequestHandler = async (req, res) => 
     auth,
   )
   res.json(ok(timing))
+}
+
+export const getGateKioskStatusHandler: RequestHandler = async (req, res) => {
+  const query = parseWithZod(gateKioskStatusQuerySchema, req.query, "Invalid gate status query")
+  res.json(ok(await gateService.getGateKioskStatus(query, requireGateDevice(req))))
+}
+
+export const recordGateScanHandler: RequestHandler = async (req, res) => {
+  const input = parseWithZod(gateScanSchema, req.body, "Invalid gate scan")
+  res.status(201).json(ok(await gateService.recordGateScan(input, requireGateDevice(req))))
+}
+
+export const listGateScansHandler: RequestHandler = async (req, res) => {
+  const query = parseWithZod(listGateScansQuerySchema, req.query, "Invalid gate scan query")
+  const { school } = requireAuth(req)
+  res.json(ok(await gateService.listGateScans(query, school.id)))
 }

@@ -46,3 +46,74 @@ export interface GateEffectiveTimingDto {
   exitEnd: string
   note: string | null
 }
+
+/** Authenticated kiosk identity attached by `requireGateDevice`. */
+export interface GateDeviceContext {
+  deviceId: string
+  deviceName: string
+  schoolId: string
+  schoolName: string
+}
+
+export type GateScanDirectionDto = "ENTRY" | "EXIT" | "NONE"
+export type GateScanResultDto =
+  | "ACCEPTED"
+  | "DUPLICATE"
+  | "OUTSIDE_WINDOW"
+  | "NON_SCHOOL_DAY"
+  | "UNKNOWN_CARD"
+  | "REVOKED_CARD"
+  | "INACTIVE_STUDENT"
+export type GateScanAttendanceStatusDto = "PRESENT" | "ABSENT" | "LATE" | "HOLIDAY"
+
+export interface GateScanStudentDto {
+  id: string
+  name: string
+  admissionNumber: string
+  className: string | null
+  sectionName: string | null
+}
+
+export interface GateScanResponseDto {
+  result: GateScanResultDto
+  message: string
+  direction: GateScanDirectionDto
+  attendanceStatus: GateScanAttendanceStatusDto | null
+  attendanceUpdated: boolean
+  student: GateScanStudentDto | null
+  cardNumber: string | null
+  gateDate: string
+  gateTime: string
+}
+
+export interface GateKioskStatusDto {
+  schoolName: string
+  deviceName: string
+  qrEnabled: boolean
+  today: GateEffectiveTimingDto
+  todayScanCount: number
+  serverTime: string
+}
+
+export interface GateScanListItem {
+  id: string
+  gateDate: string
+  gateTime: string
+  result: GateScanResultDto
+  direction: GateScanDirectionDto
+  attendanceStatus: GateScanAttendanceStatusDto | null
+  cardNumber: string | null
+  deviceName: string
+  occurredAt: string
+  student: GateScanStudentDto | null
+}
+
+export interface GateScanListResult {
+  items: GateScanListItem[]
+  pagination: {
+    page: number
+    pageSize: number
+    total: number
+    totalPages: number
+  }
+}

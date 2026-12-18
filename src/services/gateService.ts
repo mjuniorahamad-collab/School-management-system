@@ -2,6 +2,8 @@ import { api } from "@/lib/apiClient"
 import type {
   GateDeviceDto,
   GateEffectiveTimingDto,
+  GateScanListResult,
+  GateScanQuery,
   GateSettingsDto,
   GateWeeklyTimingDto,
   GateWeeklyTimingsResult,
@@ -49,5 +51,14 @@ export const gateService = {
     return api.delete<GateEffectiveTimingDto>(
       `/gate/timings/daily/${encodeURIComponent(date)}`,
     )
+  },
+  listScans(query: GateScanQuery): Promise<GateScanListResult> {
+    const params = new URLSearchParams()
+    if (query.page) params.set("page", String(query.page))
+    if (query.pageSize) params.set("pageSize", String(query.pageSize))
+    if (query.date) params.set("date", query.date)
+    if (query.search) params.set("search", query.search)
+    const suffix = params.toString()
+    return api.get<GateScanListResult>(`/gate/scans${suffix ? `?${suffix}` : ""}`)
   },
 }

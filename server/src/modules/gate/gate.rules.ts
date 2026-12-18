@@ -8,6 +8,32 @@ const GATE_DEVICE_KEY_BYTES = 24
 export const GATE_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
 export const GATE_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
+/** Header that carries the plain gate device key from the kiosk. */
+export const GATE_DEVICE_KEY_HEADER = "x-gate-device-key"
+
+/** Duplicate scans for the same student inside this window are ignored. */
+export const GATE_DUPLICATE_WINDOW_MS = 2 * 60 * 1000
+
+/** Default late grace (minutes after entry start) when the school setting is absent. */
+export const GATE_DEFAULT_LATE_GRACE_MINUTES = 5
+
+export type GateScanDirectionValue = "ENTRY" | "EXIT" | "NONE"
+export type GateScanResultValue =
+  | "ACCEPTED"
+  | "DUPLICATE"
+  | "OUTSIDE_WINDOW"
+  | "NON_SCHOOL_DAY"
+  | "UNKNOWN_CARD"
+  | "REVOKED_CARD"
+  | "INACTIVE_STUDENT"
+export type GateAttendanceStatusValue = "PRESENT" | "ABSENT" | "LATE" | "HOLIDAY"
+
+export interface GateTimeEvaluation {
+  result: GateScanResultValue
+  direction: GateScanDirectionValue
+  attendanceStatus: GateAttendanceStatusValue | null
+}
+
 /** Monday-first order used by the timing page; values are JS Date.getDay(). */
 export const GATE_WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0] as const
 
@@ -112,6 +138,78 @@ export function formatGateDate(date: Date): string {
  * Resolves the effective timing for one date: a daily override wins, otherwise
  * the weekly row for that weekday, otherwise the built-in default.
  */
+/** Adds minutes to an `HH:mm` time, wrapping around midnight. */
+export function addGateMinutes(time: string, minutes: number): string {
+  const [hours, mins] = time.split(":").map(Number)
+  const total = (((hours * 60 + mins + minutes) % 1440) + 1440) % 1440
+  const nextHours = String(Math.floor(total / 60)).padStart(2, "0")
+  const nextMins = String(total % 60).padStart(2, "0")
+  return `${nextHours}:${nextMins}`
+}
+
+/** True when `time` is inside the half-open window `[start, end)`. */
+export function isWithinGateWindow(start: string, end: string, time: string): boolean {
+  return time >= start && time < end
+}
+
+/**
+ * Decides what a successful card scan means at the gate for one day's timing.
+ * Entry scans inside the entry window mark attendance PRESENT, or LATE after
+ * the late grace period. Exit scans never change attendance. A scan outside
+ * both windows is recorded but changes nothing.
+ */
+export function evaluateGateScanTime(
+  timing: GateWindow,
+  time: string,
+  lateGraceMinutes: number = GATE_DEFAULT_LATE_GRACE_MINUTES,
+): GateTimeEvaluation {
+  if (!timing.isSchoolDay) {
+    return { result: "NON_SCHOOL_DAY", direction: "NONE", attendanceStatus: null }
+  }
+  if (isWithinGateWindow(timing.entryStart, timing.entryEnd, time)) {
+    const lateAfter = addGateMinutes(timing.entryStart, Math.max(0, lateGraceMinutes))
+    return {
+      result: "ACCEPTED",
+      direction: "ENTRY",
+      attendanceStatus: time > lateAfter ? "LATE" : "PRESENT",
+    }
+  }
+  if (isWithinGateWindow(timing.exitStart, timing.exitEnd, time)) {
+    return { result: "ACCEPTED", direction: "EXIT", attendanceStatus: null }
+  }
+  return { result: "OUTSIDE_WINDOW", direction: "NONE", attendanceStatus: null }
+}
+
+/** True when a previous scan for the same student is within the duplicate window. */
+export function isDuplicateGateScan(
+  previousOccurredAt: Date | null,
+  occurredAt: Date,
+  windowMs: number = GATE_DUPLICATE_WINDOW_MS,
+): boolean {
+  if (!previousOccurredAt) return false
+  return Math.abs(occurredAt.getTime() - previousOccurredAt.getTime()) < windowMs
+}
+
+/** Server-local calendar date `YYYY-MM-DD` used when the kiosk sends no wall clock. */
+export function formatLocalGateDate(now: Date): string {
+  const year = now.getFullYear()
+  const month = String(now.getMonth() + 1).padStart(2, "0")
+  const day = String(now.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
+/** Server-local wall-clock time `HH:mm` used when the kiosk sends no wall clock. */
+export function formatLocalGateTime(now: Date): string {
+  const hours = String(now.getHours()).padStart(2, "0")
+  const minutes = String(now.getMinutes()).padStart(2, "0")
+  return `${hours}:${minutes}`
+}
+
+/** Encodes a wall-clock date+time as a UTC instant for duplicate/ordering checks. */
+export function gateWallClockInstant(date: string, time: string): Date {
+  return new Date(`${date}T${time}:00.000Z`)
+}
+
 export function resolveEffectiveTiming(
   date: string,
   weekly: readonly GateWeeklyTimingInput[],

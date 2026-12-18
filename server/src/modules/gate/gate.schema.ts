@@ -52,8 +52,34 @@ export const gateEffectiveQuerySchema = z.object({
   date: dateString,
 })
 
+export const gateScanSchema = z
+  .object({
+    cardToken: z.string().trim().min(1, "Card token is required").max(128),
+    localDate: dateString.optional(),
+    localTime: gateTime.optional(),
+  })
+  .strict()
+  .refine((value) => Boolean(value.localDate) === Boolean(value.localTime), {
+    message: "localDate and localTime must be sent together",
+    path: ["localDate"],
+  })
+
+export const gateKioskStatusQuerySchema = z.object({
+  date: dateString.optional(),
+})
+
+export const listGateScansQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  date: dateString.optional(),
+  search: z.string().trim().max(100).optional(),
+})
+
 export type UpdateGateSettingsInput = z.infer<typeof updateGateSettingsSchema>
 export type RegisterGateDeviceInput = z.infer<typeof registerGateDeviceSchema>
 export type SaveGateWeeklyTimingsInput = z.infer<typeof saveGateWeeklyTimingsSchema>
 export type SaveGateDailyTimingInput = z.infer<typeof saveGateDailyTimingSchema>
 export type GateEffectiveQuery = z.infer<typeof gateEffectiveQuerySchema>
+export type GateScanInput = z.infer<typeof gateScanSchema>
+export type GateKioskStatusQuery = z.infer<typeof gateKioskStatusQuerySchema>
+export type ListGateScansQuery = z.infer<typeof listGateScansQuerySchema>

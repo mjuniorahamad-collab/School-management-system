@@ -203,6 +203,7 @@ model School {
   gateDevices            GateDevice[]
   gateWeeklyTimings      GateWeeklyTiming[]
   gateDailyTimings       GateDailyTiming[]
+  gateScans              GateScan[]
 
   academicCalendars        AcademicCalendar[]
   calendarDays             CalendarDay[]
@@ -657,6 +658,7 @@ model Student {
   enrollmentPeriods    StudentEnrollmentPeriod[]
   reportCards          ReportCard[]
   studentCards         StudentCard[]
+  gateScans            GateScan[]
 
   @@unique([schoolId, admissionNumber])
   @@index([schoolId, status])
@@ -680,8 +682,9 @@ model StudentCard {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 
-  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
-  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  school    School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student   Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  gateScans GateScan[]
 
   @@unique([schoolId, cardNumber])
   @@index([schoolId, studentId])
@@ -720,6 +723,8 @@ model GateDevice {
   updatedAt       DateTime         @updatedAt
 
   school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  scans  GateScan[]
 
   @@index([schoolId, status])
 }
@@ -762,6 +767,52 @@ model GateDailyTiming {
 
   @@unique([schoolId, date])
   @@index([schoolId, date])
+}
+
+// One gate scan attempt. The QR token itself is never stored; only the resolved
+// card/student snapshot and outcome. `gateDate`/`gateTime` are the school wall
+// clock sent by the kiosk (or server local time when omitted); `occurredAt` is
+// the same wall clock encoded as UTC so duplicate/ordering checks do not drift
+// with the server timezone.
+enum GateScanDirection {
+  ENTRY
+  EXIT
+  NONE
+}
+
+enum GateScanResult {
+  ACCEPTED
+  DUPLICATE
+  OUTSIDE_WINDOW
+  NON_SCHOOL_DAY
+  UNKNOWN_CARD
+  REVOKED_CARD
+  INACTIVE_STUDENT
+}
+
+model GateScan {
+  id               String              @id @default(uuid())
+  schoolId         String
+  deviceId         String
+  studentId        String?
+  cardId           String?
+  cardNumber       String?
+  result           GateScanResult
+  direction        GateScanDirection   @default(NONE)
+  attendanceStatus AttendanceStatus?
+  gateDate         DateTime            @db.Date
+  gateTime         String
+  occurredAt       DateTime
+  createdAt        DateTime            @default(now())
+
+  school  School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  device  GateDevice   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  student Student?     @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  card    StudentCard? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId, gateDate])
+  @@index([schoolId, studentId, occurredAt])
+  @@index([schoolId, deviceId])
 }
 
 model StudentEnrollment {

@@ -34,8 +34,9 @@ export function createApp(options: CreateAppOptions = {}): express.Application {
     cors({
       origin: env.corsOrigins,
       methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
-      // `X-School-Id` carries the active tenant for multi-school users.
-      allowedHeaders: ["Content-Type", "Authorization", "X-School-Id"],
+      // `X-School-Id` carries the active tenant for multi-school users and
+      // `X-Gate-Device-Key` authenticates the gate kiosk.
+      allowedHeaders: ["Content-Type", "Authorization", "X-School-Id", "X-Gate-Device-Key"],
       credentials: true,
     }),
   )

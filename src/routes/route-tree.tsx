@@ -42,6 +42,12 @@ const StudentCardsPage = lazy(() =>
 const GateTimingPage = lazy(() =>
   import("@/pages/gate/GateTimingPage").then((m) => ({ default: m.GateTimingPage })),
 )
+const GateScansPage = lazy(() =>
+  import("@/pages/gate/GateScansPage").then((m) => ({ default: m.GateScansPage })),
+)
+const GateKioskPage = lazy(() =>
+  import("@/pages/gate/GateKioskPage").then((m) => ({ default: m.GateKioskPage })),
+)
 const TeachersPage = lazy(() => import("@/pages/teachers/TeachersPage").then((m) => ({ default: m.TeachersPage })))
 const TeacherDetailPage = lazy(() =>
   import("@/pages/teachers/TeacherDetailPage").then((m) => ({ default: m.TeacherDetailPage })),
@@ -140,6 +146,14 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: "/gate/kiosk",
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <GateKioskPage />
+      </Suspense>
+    ),
+  },
+  {
     element: (
       <ProtectedRoute>
         <AppShell />
@@ -163,6 +177,7 @@ export const router = createBrowserRouter([
           { path: "/students/:id/edit", element: <StudentFormPage /> },
           { path: "/student-cards", element: <StudentCardsPage /> },
           { path: "/gate-timing", element: <GateTimingPage /> },
+          { path: "/gate-scans", element: <GateScansPage /> },
           { path: "/academic-sessions", element: <AcademicSessionsPage /> },
           { path: "/academic-calendar", element: <AcademicCalendarPage /> },
           { path: "/classes", element: <ClassesPage /> },
