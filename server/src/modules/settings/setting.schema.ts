@@ -15,10 +15,13 @@ const colorSchema = z
   .regex(/^#[0-9a-fA-F]{6}$/, "Use a hex color like #4f46e5")
   .optional()
 
+// An empty logo URL means "no logo" and must be accepted so the school profile
+// form can be saved while the logo field is blank (or after clearing a logo).
 const urlSchema = z
   .string()
   .trim()
-  .url("Enter a valid URL")
+  .transform((value) => (value === "" ? undefined : value))
+  .pipe(z.union([z.undefined(), z.string().url("Enter a valid URL")]))
   .optional()
 
 const flag = z.boolean().optional()

@@ -14,17 +14,12 @@ export function useUpdateSettings() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: Partial<SchoolSettings>) => settingsService.update(payload),
-    onSuccess: (_, payload) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["settings"] })
-      // The chrome branding projection (sidebar/header) derives from the same
-      // SchoolSetting rows; refresh it alongside so edits apply immediately.
-      if (
-        payload.schoolName !== undefined ||
-        payload.tagline !== undefined ||
-        payload.feeCurrency !== undefined
-      ) {
-        queryClient.invalidateQueries({ queryKey: ["branding"] })
-      }
+      // The branding projection (chrome, receipts, ID cards, report cards)
+      // derives from the same SchoolSetting rows; always refresh it so profile
+      // edits (name, contact, address, logo) apply immediately.
+      queryClient.invalidateQueries({ queryKey: ["branding"] })
       toast.success("Settings saved")
     },
     onError: (error: Error) => {

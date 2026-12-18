@@ -429,17 +429,23 @@ function buildListWhere(
 
   const search = query.search?.trim()
   if (search) {
-    where.OR = [
-      { firstName: { contains: search, mode: "insensitive" } },
-      { middleName: { contains: search, mode: "insensitive" } },
-      { lastName: { contains: search, mode: "insensitive" } },
-      { admissionNumber: { contains: search, mode: "insensitive" } },
-      {
-        studentGuardians: {
-          some: { guardian: { name: { contains: search, mode: "insensitive" } } },
+    // Each word must match somewhere in the student's name, admission number or
+    // guardian name. This lets "Hamza Ali" find a student whose first and last
+    // name are stored in separate columns (a single substring match would not).
+    const terms = search.split(/\s+/).filter(Boolean)
+    where.AND = terms.map((term) => ({
+      OR: [
+        { firstName: { contains: term, mode: "insensitive" as const } },
+        { middleName: { contains: term, mode: "insensitive" as const } },
+        { lastName: { contains: term, mode: "insensitive" as const } },
+        { admissionNumber: { contains: term, mode: "insensitive" as const } },
+        {
+          studentGuardians: {
+            some: { guardian: { name: { contains: term, mode: "insensitive" as const } } },
+          },
         },
-      },
-    ]
+      ],
+    }))
   }
 
   const hasAcademicFilter =

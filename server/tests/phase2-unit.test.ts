@@ -57,6 +57,16 @@ describe("settings schema validation (database-free)", () => {
     const result = updateSettingsSchema.safeParse({ feeCurrency: "GBP" })
     expect(result.success).toBe(true)
   })
+
+  it("accepts an empty logo URL so the school profile form can be saved", () => {
+    const result = updateSettingsSchema.safeParse({ schoolName: "Bright Future", logoUrl: "" })
+    expect(result.success).toBe(true)
+  })
+
+  it("still rejects a malformed logo URL", () => {
+    const result = updateSettingsSchema.safeParse({ logoUrl: "not a url" })
+    expect(result.success).toBe(false)
+  })
 })
 
 describe("master-data schemas (database-free)", () => {

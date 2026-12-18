@@ -2,7 +2,10 @@ import { PrismaClient } from "@prisma/client"
 import request from "supertest"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { createApp } from "../src/app.js"
-import { resetTestDatabase } from "./helpers/reset-test-database.js"
+import {
+  resetDashboardTransientTables,
+  resetTestDatabase,
+} from "./helpers/reset-test-database.js"
 import { hashPassword } from "../src/auth/password.js"
 import { SUPER_ADMIN_ROLE } from "../src/permissions/permissions.js"
 

@@ -439,11 +439,15 @@ describe.skipIf(!TEST_DATABASE_URL)("Students API (integration)", () => {
     })
 
     it("searches across names, admission numbers, and guardians", async () => {
-      await createStudent(adminAgent)
+      const created = await createStudent(adminAgent)
       const byName = await adminAgent.get(
         `/api/v1/students?search=${encodeURIComponent("Ravi")}`,
       )
       expect(byName.body.data.pagination.total).toBe(1)
+      const byFullName = await adminAgent.get(
+        `/api/v1/students?search=${encodeURIComponent(created.name)}`,
+      )
+      expect(byFullName.body.data.pagination.total).toBe(1)
       const byAdmission = await adminAgent.get(
         `/api/v1/students?search=${encodeURIComponent("ADM-")}`,
       )
