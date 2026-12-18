@@ -199,6 +199,10 @@ model School {
   transportAssignments   TransportAssignment[]
   portalActivationTokens PortalActivationToken[]
   studentCards           StudentCard[]
+  gateConfig             GateConfig?
+  gateDevices            GateDevice[]
+  gateWeeklyTimings      GateWeeklyTiming[]
+  gateDailyTimings       GateDailyTiming[]
 
   academicCalendars        AcademicCalendar[]
   calendarDays             CalendarDay[]
@@ -682,6 +686,82 @@ model StudentCard {
   @@unique([schoolId, cardNumber])
   @@index([schoolId, studentId])
   @@index([schoolId, status])
+}
+
+// QR gate attendance (docs/qr-gate-attendance-plan.md, phases 2-3).
+// QR mode is opt-in per school; schools that never enable it stay on manual
+// attendance. One active gate device per school is enforced by a partial
+// unique index in SQL (GateDevice_schoolId_active_key).
+enum GateDeviceStatus {
+  ACTIVE
+  DISABLED
+}
+
+model GateConfig {
+  schoolId  String   @id
+  qrEnabled Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+}
+
+model GateDevice {
+  id              String           @id @default(uuid())
+  schoolId        String
+  name            String
+  keyHash         String           @unique
+  keyHint         String
+  status          GateDeviceStatus @default(ACTIVE)
+  registeredAt    DateTime         @default(now())
+  disabledAt      DateTime?
+  createdByUserId String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status])
+}
+
+// Weekly default gate windows. dayOfWeek uses JavaScript Date.getDay():
+// 0 = Sunday ... 6 = Saturday. Times are local wall-clock "HH:mm" strings.
+model GateWeeklyTiming {
+  id          String   @id @default(uuid())
+  schoolId    String
+  dayOfWeek   Int
+  isSchoolDay Boolean  @default(true)
+  entryStart  String   @default("07:30")
+  entryEnd    String   @default("09:00")
+  exitStart   String   @default("13:00")
+  exitEnd     String   @default("15:00")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, dayOfWeek])
+}
+
+// Per-date override for a single day (changed timing, holiday or event).
+model GateDailyTiming {
+  id              String   @id @default(uuid())
+  schoolId        String
+  date            DateTime @db.Date
+  isSchoolDay     Boolean  @default(true)
+  entryStart      String
+  entryEnd        String
+  exitStart       String
+  exitEnd         String
+  note            String?
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, date])
+  @@index([schoolId, date])
 }
 
 model StudentEnrollment {
@@ -1891,6 +1971,8 @@ enum AuditAction {
 enum AuditEntityType {
   STUDENT
   STUDENT_CARD
+  GATE_DEVICE
+  GATE_TIMING
   GUARDIAN
   TEACHER
   STAFF

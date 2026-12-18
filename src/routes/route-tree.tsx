@@ -39,6 +39,9 @@ const StudentsPage = lazy(() => import("@/pages/students/StudentsPage").then((m)
 const StudentCardsPage = lazy(() =>
   import("@/pages/studentCards/StudentCardsPage").then((m) => ({ default: m.StudentCardsPage })),
 )
+const GateTimingPage = lazy(() =>
+  import("@/pages/gate/GateTimingPage").then((m) => ({ default: m.GateTimingPage })),
+)
 const TeachersPage = lazy(() => import("@/pages/teachers/TeachersPage").then((m) => ({ default: m.TeachersPage })))
 const TeacherDetailPage = lazy(() =>
   import("@/pages/teachers/TeacherDetailPage").then((m) => ({ default: m.TeacherDetailPage })),
@@ -159,6 +162,7 @@ export const router = createBrowserRouter([
           { path: "/students/:id", element: <StudentDetailPage /> },
           { path: "/students/:id/edit", element: <StudentFormPage /> },
           { path: "/student-cards", element: <StudentCardsPage /> },
+          { path: "/gate-timing", element: <GateTimingPage /> },
           { path: "/academic-sessions", element: <AcademicSessionsPage /> },
           { path: "/academic-calendar", element: <AcademicCalendarPage /> },
           { path: "/classes", element: <ClassesPage /> },

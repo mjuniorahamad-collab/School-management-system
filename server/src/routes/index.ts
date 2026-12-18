@@ -44,6 +44,7 @@ import { portalAccountRouter, portalActivationRouter } from "../modules/portal/p
 import { reportCardsRouter } from "../modules/report-cards/report-card.route.js"
 import { reportCardSchemesRouter } from "../modules/report-card-schemes/report-card-scheme.route.js"
 import { studentCardsRouter } from "../modules/student-cards/student-card.route.js"
+import { gateRouter } from "../modules/gate/gate.route.js"
 
 // Feature modules register their routers here (e.g. apiRouter.use(studentsRouter)).
 export const apiRouter: Router = Router()
@@ -95,3 +96,4 @@ apiRouter.use("/portal/activate", portalActivationRouter)
 apiRouter.use("/report-cards", reportCardsRouter)
 apiRouter.use("/report-card-schemes", reportCardSchemesRouter)
 apiRouter.use("/student-cards", studentCardsRouter)
+apiRouter.use("/gate", gateRouter)

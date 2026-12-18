@@ -21,6 +21,7 @@ import {
   NotebookPen,
   Percent,
   Presentation,
+  QrCode,
   Receipt,
   GraduationCap,
   School,
@@ -50,6 +51,7 @@ export const navigationSections: NavSection[] = [
     items: [
       { path: "/students", label: "Students", icon: Users, requiredPermission: "students:view" },
       { path: "/student-cards", label: "Student ID Cards", icon: CreditCard, requiredPermission: "students:update" },
+      { path: "/gate-timing", label: "Gate Timing", icon: QrCode, requiredPermission: "gate:view" },
       { path: "/admissions", label: "Admissions", icon: UserPlus, requiredPermission: "admissions:view" },
       { path: "/teachers", label: "Teachers", icon: Presentation, requiredPermission: "teachers:view" },
       { path: "/staff", label: "Staff", icon: UsersRound, requiredPermission: "staff:view" },

@@ -147,6 +147,10 @@ export const PERMISSION_CODES = [
   // card: `report-cards:generate` must never imply the ability to change the
   // calculation rules a card is generated under.
   "report-cards:manage-schemes",
+  // QR gate attendance (docs/qr-gate-attendance-plan.md). `gate:view` reads the
+  // gate settings and timings; `gate:manage` changes QR mode, devices and timing.
+  "gate:view",
+  "gate:manage",
 ] as const
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number]
@@ -230,6 +234,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "report-cards:publish",
     "report-cards:archive",
     "report-cards:manage-schemes",
+    "gate:view",
+    "gate:manage",
     ...codes("classes", [VIEW, CREATE, UPDATE]),
     ...codes("sections", [VIEW, CREATE, UPDATE]),
     ...codes("subjects", [VIEW, CREATE, UPDATE]),
@@ -316,6 +322,8 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   RECEPTIONIST: [
     "dashboard:view",
     "attendance:view",
+    "gate:view",
+    "gate:manage",
     ...codes("admissions", [VIEW, CREATE, UPDATE]),
     ...codes("students", [VIEW, CREATE]),
     "fees:view",
