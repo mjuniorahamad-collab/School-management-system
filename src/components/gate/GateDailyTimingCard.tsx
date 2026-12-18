@@ -40,6 +40,7 @@ export function GateDailyTimingCard({
   const [isSchoolDay, setIsSchoolDay] = useState(true)
   const [entryStart, setEntryStart] = useState("07:30")
   const [entryEnd, setEntryEnd] = useState("09:00")
+  const [lateCutoff, setLateCutoff] = useState("07:45")
   const [exitStart, setExitStart] = useState("13:00")
   const [exitEnd, setExitEnd] = useState("15:00")
   const [note, setNote] = useState("")
@@ -49,6 +50,7 @@ export function GateDailyTimingCard({
     setIsSchoolDay(effective.isSchoolDay)
     setEntryStart(effective.entryStart)
     setEntryEnd(effective.entryEnd)
+    setLateCutoff(effective.lateCutoff)
     setExitStart(effective.exitStart)
     setExitEnd(effective.exitEnd)
     setNote(effective.note ?? "")
@@ -132,6 +134,21 @@ export function GateDailyTimingCard({
                 />
               </div>
               <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor="daily-late-cutoff">
+                  Late cutoff
+                </label>
+                <Input
+                  id="daily-late-cutoff"
+                  type="time"
+                  value={lateCutoff}
+                  min={entryStart}
+                  max={entryEnd}
+                  disabled={!canManage}
+                  onChange={(event) => setLateCutoff(event.target.value)}
+                  className="h-8 w-[110px]"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
                 <label className="text-xs font-medium text-muted-foreground" htmlFor="daily-exit-start">
                   Exit start
                 </label>
@@ -183,6 +200,7 @@ export function GateDailyTimingCard({
                     isSchoolDay,
                     entryStart,
                     entryEnd,
+                    lateCutoff,
                     exitStart,
                     exitEnd,
                     note: note.trim() ? note.trim() : null,

@@ -68,12 +68,13 @@ export function GateWeeklyTimingCard({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full min-w-[860px] text-sm">
           <thead>
             <tr className="border-b text-left text-xs text-muted-foreground">
               <th className="p-3 font-medium">Day</th>
               <th className="p-3 font-medium">School day</th>
               <th className="p-3 font-medium">Entry window</th>
+              <th className="p-3 font-medium">Late cutoff</th>
               <th className="p-3 font-medium">Exit window</th>
             </tr>
           </thead>
@@ -113,6 +114,20 @@ export function GateWeeklyTimingCard({
                       className="h-8 w-[110px]"
                     />
                   </div>
+                </td>
+                <td className="p-3">
+                  <Input
+                    type="time"
+                    value={day.lateCutoff}
+                    min={day.entryStart}
+                    max={day.entryEnd}
+                    disabled={!canManage}
+                    onChange={(event) =>
+                      updateDay(day.dayOfWeek, { lateCutoff: event.target.value })
+                    }
+                    aria-label={`${DAY_LABELS[day.dayOfWeek]} late cutoff`}
+                    className="h-8 w-[110px]"
+                  />
                 </td>
                 <td className="p-3">
                   <div className="flex items-center gap-2">

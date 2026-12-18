@@ -17,6 +17,7 @@ const baseWindow = {
   isSchoolDay: true,
   entryStart: "07:30",
   entryEnd: "09:00",
+  lateCutoff: "07:45",
   exitStart: "13:00",
   exitEnd: "15:00",
 }
@@ -37,6 +38,14 @@ describe("gate timing rules", () => {
     expect(isValidGateWindow({ ...baseWindow, entryEnd: "bad" })).toBe(false)
   })
 
+  it("requires late cutoff to be a valid time inside the entry window", () => {
+    expect(isValidGateWindow({ ...baseWindow, lateCutoff: "07:30" })).toBe(true)
+    expect(isValidGateWindow({ ...baseWindow, lateCutoff: "09:00" })).toBe(true)
+    expect(isValidGateWindow({ ...baseWindow, lateCutoff: "07:29" })).toBe(false)
+    expect(isValidGateWindow({ ...baseWindow, lateCutoff: "09:01" })).toBe(false)
+    expect(isValidGateWindow({ ...baseWindow, lateCutoff: "bad" })).toBe(false)
+  })
+
   it("defaults Monday-Friday as school days and weekends off", () => {
     const weekly = defaultWeeklyTimings()
     expect(weekly).toHaveLength(7)
@@ -47,6 +56,7 @@ describe("gate timing rules", () => {
     expect(weekly.find((day) => day.dayOfWeek === 1)).toMatchObject({
       entryStart: "07:30",
       entryEnd: "09:00",
+      lateCutoff: "07:45",
       exitStart: "13:00",
       exitEnd: "15:00",
     })
@@ -127,6 +137,7 @@ describe("gate date and effective timing rules", () => {
       isSchoolDay: false,
       entryStart: "09:00",
       entryEnd: "10:00",
+      lateCutoff: "09:30",
       exitStart: "12:00",
       exitEnd: "13:00",
     }
@@ -134,6 +145,7 @@ describe("gate date and effective timing rules", () => {
     expect(effective.source).toBe("DAILY")
     expect(effective.isSchoolDay).toBe(false)
     expect(effective.entryStart).toBe("09:00")
+    expect(effective.lateCutoff).toBe("09:30")
     expect(effective.exitEnd).toBe("13:00")
     expect(effective.note).toBe("Holiday")
   })

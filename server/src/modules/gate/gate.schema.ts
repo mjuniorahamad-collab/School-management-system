@@ -7,6 +7,7 @@ const gateWindowShape = {
   isSchoolDay: z.boolean(),
   entryStart: gateTime,
   entryEnd: gateTime,
+  lateCutoff: gateTime,
   exitStart: gateTime,
   exitEnd: gateTime,
 }

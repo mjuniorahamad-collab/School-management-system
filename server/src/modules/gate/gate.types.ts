@@ -27,6 +27,7 @@ export interface GateWeeklyTimingDto {
   isSchoolDay: boolean
   entryStart: string
   entryEnd: string
+  lateCutoff: string
   exitStart: string
   exitEnd: string
 }
@@ -42,6 +43,7 @@ export interface GateEffectiveTimingDto {
   isSchoolDay: boolean
   entryStart: string
   entryEnd: string
+  lateCutoff: string
   exitStart: string
   exitEnd: string
   note: string | null

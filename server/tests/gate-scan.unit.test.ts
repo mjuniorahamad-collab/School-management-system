@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest"
 import {
   GATE_DUPLICATE_WINDOW_MS,
-  addGateMinutes,
   evaluateGateScanTime,
   gateWallClockInstant,
   isDuplicateGateScan,
@@ -13,36 +12,54 @@ const monday: GateWindow = {
   isSchoolDay: true,
   entryStart: "07:30",
   entryEnd: "09:00",
+  lateCutoff: "07:45",
   exitStart: "13:00",
   exitEnd: "15:00",
 }
 
 describe("gate scan time evaluation", () => {
-  it("marks entry on time as PRESENT and late entry as LATE", () => {
-    expect(evaluateGateScanTime(monday, "07:30", 5)).toEqual({
+  it("marks entry at or before the configured late cutoff as PRESENT", () => {
+    expect(evaluateGateScanTime(monday, "07:30")).toEqual({
       result: "ACCEPTED",
       direction: "ENTRY",
       attendanceStatus: "PRESENT",
     })
-    expect(evaluateGateScanTime(monday, "07:35", 5)).toEqual({
+    expect(evaluateGateScanTime(monday, "07:45")).toEqual({
       result: "ACCEPTED",
       direction: "ENTRY",
       attendanceStatus: "PRESENT",
     })
-    expect(evaluateGateScanTime(monday, "07:36", 5)).toEqual({
+  })
+
+  it("marks entry after the configured late cutoff as LATE", () => {
+    expect(evaluateGateScanTime(monday, "07:46")).toEqual({
+      result: "ACCEPTED",
+      direction: "ENTRY",
+      attendanceStatus: "LATE",
+    })
+    expect(evaluateGateScanTime(monday, "08:59")).toEqual({
       result: "ACCEPTED",
       direction: "ENTRY",
       attendanceStatus: "LATE",
     })
   })
 
+  it("accepts a cutoff equal to entry end so every entry scan is PRESENT", () => {
+    const noLateWindow = { ...monday, lateCutoff: "09:00" }
+    expect(evaluateGateScanTime(noLateWindow, "08:59")).toEqual({
+      result: "ACCEPTED",
+      direction: "ENTRY",
+      attendanceStatus: "PRESENT",
+    })
+  })
+
   it("marks exit scans without touching attendance", () => {
-    expect(evaluateGateScanTime(monday, "13:00", 5)).toEqual({
+    expect(evaluateGateScanTime(monday, "13:00")).toEqual({
       result: "ACCEPTED",
       direction: "EXIT",
       attendanceStatus: null,
     })
-    expect(evaluateGateScanTime(monday, "14:59", 5)).toEqual({
+    expect(evaluateGateScanTime(monday, "14:59")).toEqual({
       result: "ACCEPTED",
       direction: "EXIT",
       attendanceStatus: null,
@@ -50,17 +67,17 @@ describe("gate scan time evaluation", () => {
   })
 
   it("records scans outside both windows without marking entry or exit", () => {
-    expect(evaluateGateScanTime(monday, "09:00", 5)).toEqual({
+    expect(evaluateGateScanTime(monday, "09:00")).toEqual({
       result: "OUTSIDE_WINDOW",
       direction: "NONE",
       attendanceStatus: null,
     })
-    expect(evaluateGateScanTime(monday, "11:00", 5)).toEqual({
+    expect(evaluateGateScanTime(monday, "11:00")).toEqual({
       result: "OUTSIDE_WINDOW",
       direction: "NONE",
       attendanceStatus: null,
     })
-    expect(evaluateGateScanTime(monday, "15:00", 5)).toEqual({
+    expect(evaluateGateScanTime(monday, "15:00")).toEqual({
       result: "OUTSIDE_WINDOW",
       direction: "NONE",
       attendanceStatus: null,
@@ -68,17 +85,16 @@ describe("gate scan time evaluation", () => {
   })
 
   it("marks non-school days without marking entry or exit", () => {
-    expect(evaluateGateScanTime({ ...monday, isSchoolDay: false }, "07:40", 5)).toEqual({
+    expect(evaluateGateScanTime({ ...monday, isSchoolDay: false }, "07:40")).toEqual({
       result: "NON_SCHOOL_DAY",
       direction: "NONE",
       attendanceStatus: null,
     })
   })
 
-  it("uses half-open windows and handles midnight wrapping", () => {
+  it("uses half-open windows", () => {
     expect(isWithinGateWindow("07:30", "09:00", "07:30")).toBe(true)
     expect(isWithinGateWindow("07:30", "09:00", "09:00")).toBe(false)
-    expect(addGateMinutes("23:50", 20)).toBe("00:10")
   })
 })
 

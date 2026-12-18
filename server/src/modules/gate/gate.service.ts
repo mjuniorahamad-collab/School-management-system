@@ -7,7 +7,6 @@ import { recordAudit, resolveAuditActor } from "../audit-logs/audit-log.service.
 import { CLASS_SCOPE_KEY, deriveScopeKey } from "../attendance/attendance-register.rules.js"
 import { isCardTokenFormat } from "../student-cards/student-card.rules.js"
 import {
-  GATE_DEFAULT_LATE_GRACE_MINUTES,
   defaultWeeklyTimings,
   evaluateGateScanTime,
   formatGateDate,
@@ -307,6 +306,7 @@ function mergeWeeklyRows(
     isSchoolDay: boolean
     entryStart: string
     entryEnd: string
+    lateCutoff: string
     exitStart: string
     exitEnd: string
   }[],
@@ -319,6 +319,7 @@ function mergeWeeklyRows(
       isSchoolDay: row ? row.isSchoolDay : fallback.isSchoolDay,
       entryStart: row ? row.entryStart : fallback.entryStart,
       entryEnd: row ? row.entryEnd : fallback.entryEnd,
+      lateCutoff: row ? row.lateCutoff : fallback.lateCutoff,
       exitStart: row ? row.exitStart : fallback.exitStart,
       exitEnd: row ? row.exitEnd : fallback.exitEnd,
     }
@@ -334,6 +335,7 @@ export async function getGateTimings(schoolId: string): Promise<GateWeeklyTiming
       isSchoolDay: true,
       entryStart: true,
       entryEnd: true,
+      lateCutoff: true,
       exitStart: true,
       exitEnd: true,
     },
@@ -356,6 +358,7 @@ export async function getEffectiveGateTiming(
         isSchoolDay: true,
         entryStart: true,
         entryEnd: true,
+        lateCutoff: true,
         exitStart: true,
         exitEnd: true,
       },
@@ -366,6 +369,7 @@ export async function getEffectiveGateTiming(
         isSchoolDay: true,
         entryStart: true,
         entryEnd: true,
+        lateCutoff: true,
         exitStart: true,
         exitEnd: true,
         note: true,
@@ -381,6 +385,7 @@ export async function getEffectiveGateTiming(
         isSchoolDay: dailyRow.isSchoolDay,
         entryStart: dailyRow.entryStart,
         entryEnd: dailyRow.entryEnd,
+        lateCutoff: dailyRow.lateCutoff,
         exitStart: dailyRow.exitStart,
         exitEnd: dailyRow.exitEnd,
       }
@@ -407,6 +412,7 @@ export async function saveGateWeeklyTimings(
           isSchoolDay: day.isSchoolDay,
           entryStart: day.entryStart,
           entryEnd: day.entryEnd,
+          lateCutoff: day.lateCutoff,
           exitStart: day.exitStart,
           exitEnd: day.exitEnd,
         },
@@ -414,6 +420,7 @@ export async function saveGateWeeklyTimings(
           isSchoolDay: day.isSchoolDay,
           entryStart: day.entryStart,
           entryEnd: day.entryEnd,
+          lateCutoff: day.lateCutoff,
           exitStart: day.exitStart,
           exitEnd: day.exitEnd,
         },
@@ -457,6 +464,7 @@ export async function saveGateDailyTiming(
         isSchoolDay: input.isSchoolDay,
         entryStart: input.entryStart,
         entryEnd: input.entryEnd,
+        lateCutoff: input.lateCutoff,
         exitStart: input.exitStart,
         exitEnd: input.exitEnd,
         note,
@@ -466,6 +474,7 @@ export async function saveGateDailyTiming(
         isSchoolDay: input.isSchoolDay,
         entryStart: input.entryStart,
         entryEnd: input.entryEnd,
+        lateCutoff: input.lateCutoff,
         exitStart: input.exitStart,
         exitEnd: input.exitEnd,
         note,
@@ -490,16 +499,6 @@ export async function saveGateDailyTiming(
 }
 
 type DbClient = PrismaClient | Prisma.TransactionClient
-
-async function readLateGraceMinutes(client: DbClient, schoolId: string): Promise<number> {
-  const row = await client.schoolSetting.findUnique({
-    where: { schoolId_key: { schoolId, key: "attendanceLateGraceMinutes" } },
-    select: { value: true },
-  })
-  const parsed = Number(row?.value ?? GATE_DEFAULT_LATE_GRACE_MINUTES)
-  if (!Number.isFinite(parsed)) return GATE_DEFAULT_LATE_GRACE_MINUTES
-  return Math.min(120, Math.max(0, Math.trunc(parsed)))
-}
 
 interface StudentPlacement {
   enrollmentId: string
@@ -793,11 +792,8 @@ export async function recordGateScan(
     }
   }
 
-  const [effective, lateGraceMinutes] = await Promise.all([
-    getEffectiveGateTiming(localDate, device.schoolId),
-    readLateGraceMinutes(prisma, device.schoolId),
-  ])
-  const evaluation = evaluateGateScanTime(effective, localTime, lateGraceMinutes)
+  const effective = await getEffectiveGateTiming(localDate, device.schoolId)
+  const evaluation = evaluateGateScanTime(effective, localTime)
 
   let attendanceStatus: GateAttendanceStatusValue | null = null
   let attendanceUpdated = false

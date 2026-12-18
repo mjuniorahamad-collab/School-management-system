@@ -428,7 +428,7 @@ export function GateKioskPage() {
               <p className="text-xs text-slate-400">Entry window</p>
               <p className="font-medium">
                 {status.today.isSchoolDay
-                  ? `${status.today.entryStart} – ${status.today.entryEnd}`
+                  ? `${status.today.entryStart} – ${status.today.entryEnd} · late after ${status.today.lateCutoff}`
                   : "Not a school day"}
               </p>
             </div>

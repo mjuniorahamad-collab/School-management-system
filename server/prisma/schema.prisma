@@ -738,6 +738,7 @@ model GateWeeklyTiming {
   isSchoolDay Boolean  @default(true)
   entryStart  String   @default("07:30")
   entryEnd    String   @default("09:00")
+  lateCutoff  String   @default("07:45")
   exitStart   String   @default("13:00")
   exitEnd     String   @default("15:00")
   createdAt   DateTime @default(now())
@@ -756,6 +757,7 @@ model GateDailyTiming {
   isSchoolDay     Boolean  @default(true)
   entryStart      String
   entryEnd        String
+  lateCutoff      String   @default("07:45")
   exitStart       String
   exitEnd         String
   note            String?

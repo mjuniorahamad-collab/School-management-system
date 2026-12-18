@@ -14,9 +14,6 @@ export const GATE_DEVICE_KEY_HEADER = "x-gate-device-key"
 /** Duplicate scans for the same student inside this window are ignored. */
 export const GATE_DUPLICATE_WINDOW_MS = 2 * 60 * 1000
 
-/** Default late grace (minutes after entry start) when the school setting is absent. */
-export const GATE_DEFAULT_LATE_GRACE_MINUTES = 5
-
 export type GateScanDirectionValue = "ENTRY" | "EXIT" | "NONE"
 export type GateScanResultValue =
   | "ACCEPTED"
@@ -41,6 +38,7 @@ export interface GateWindow {
   isSchoolDay: boolean
   entryStart: string
   entryEnd: string
+  lateCutoff: string
   exitStart: string
   exitEnd: string
 }
@@ -60,6 +58,7 @@ const DEFAULT_WINDOW: GateWindow = {
   isSchoolDay: true,
   entryStart: "07:30",
   entryEnd: "09:00",
+  lateCutoff: "07:45",
   exitStart: "13:00",
   exitEnd: "15:00",
 }
@@ -76,8 +75,10 @@ export function isValidGateTime(value: string): boolean {
  */
 export function isValidGateWindow(window: GateWindow): boolean {
   if (!isValidGateTime(window.entryStart) || !isValidGateTime(window.entryEnd)) return false
+  if (!isValidGateTime(window.lateCutoff)) return false
   if (!isValidGateTime(window.exitStart) || !isValidGateTime(window.exitEnd)) return false
   if (window.entryStart >= window.entryEnd) return false
+  if (window.lateCutoff < window.entryStart || window.lateCutoff > window.entryEnd) return false
   if (window.exitStart >= window.exitEnd) return false
   return true
 }
@@ -138,15 +139,6 @@ export function formatGateDate(date: Date): string {
  * Resolves the effective timing for one date: a daily override wins, otherwise
  * the weekly row for that weekday, otherwise the built-in default.
  */
-/** Adds minutes to an `HH:mm` time, wrapping around midnight. */
-export function addGateMinutes(time: string, minutes: number): string {
-  const [hours, mins] = time.split(":").map(Number)
-  const total = (((hours * 60 + mins + minutes) % 1440) + 1440) % 1440
-  const nextHours = String(Math.floor(total / 60)).padStart(2, "0")
-  const nextMins = String(total % 60).padStart(2, "0")
-  return `${nextHours}:${nextMins}`
-}
-
 /** True when `time` is inside the half-open window `[start, end)`. */
 export function isWithinGateWindow(start: string, end: string, time: string): boolean {
   return time >= start && time < end
@@ -154,24 +146,22 @@ export function isWithinGateWindow(start: string, end: string, time: string): bo
 
 /**
  * Decides what a successful card scan means at the gate for one day's timing.
- * Entry scans inside the entry window mark attendance PRESENT, or LATE after
- * the late grace period. Exit scans never change attendance. A scan outside
- * both windows is recorded but changes nothing.
+ * Entry scans inside the entry window mark attendance PRESENT at or before the
+ * configured lateCutoff, and LATE after it. Exit scans never change
+ * attendance. A scan outside both windows is recorded but changes nothing.
  */
 export function evaluateGateScanTime(
   timing: GateWindow,
   time: string,
-  lateGraceMinutes: number = GATE_DEFAULT_LATE_GRACE_MINUTES,
 ): GateTimeEvaluation {
   if (!timing.isSchoolDay) {
     return { result: "NON_SCHOOL_DAY", direction: "NONE", attendanceStatus: null }
   }
   if (isWithinGateWindow(timing.entryStart, timing.entryEnd, time)) {
-    const lateAfter = addGateMinutes(timing.entryStart, Math.max(0, lateGraceMinutes))
     return {
       result: "ACCEPTED",
       direction: "ENTRY",
-      attendanceStatus: time > lateAfter ? "LATE" : "PRESENT",
+      attendanceStatus: time > timing.lateCutoff ? "LATE" : "PRESENT",
     }
   }
   if (isWithinGateWindow(timing.exitStart, timing.exitEnd, time)) {
@@ -227,6 +217,7 @@ export function resolveEffectiveTiming(
       isSchoolDay: daily.isSchoolDay,
       entryStart: daily.entryStart,
       entryEnd: daily.entryEnd,
+      lateCutoff: daily.lateCutoff,
       exitStart: daily.exitStart,
       exitEnd: daily.exitEnd,
       note,
@@ -242,6 +233,7 @@ export function resolveEffectiveTiming(
     isSchoolDay: weeklyRow.isSchoolDay,
     entryStart: weeklyRow.entryStart,
     entryEnd: weeklyRow.entryEnd,
+    lateCutoff: weeklyRow.lateCutoff,
     exitStart: weeklyRow.exitStart,
     exitEnd: weeklyRow.exitEnd,
     note: null,

@@ -43,16 +43,19 @@ describe.skipIf(!TEST_DATABASE_URL)("QR gate scans (integration)", () => {
     const school = await prisma.school.create({ data: { name: "Gate Scan Test School" } })
     schoolId = school.id
 
-    // Admin with only gate:view for the scan records list.
-    await prisma.permission.create({
-      data: { code: "gate:view", resource: "gate", action: "view", description: "gate:view" },
-    })
+    // Admin with gate:view for the scan records list and gate:manage for timing updates.
+    for (const code of ["gate:view", "gate:manage"]) {
+      const [resource, action] = code.split(":")
+      await prisma.permission.create({ data: { code, resource, action, description: code } })
+    }
     const viewerRole = await prisma.role.create({
       data: { name: "GATE_VIEWER", description: "Gate scan viewer" },
     })
-    const permission = await prisma.permission.findUniqueOrThrow({ where: { code: "gate:view" } })
-    await prisma.rolePermission.create({
-      data: { roleId: viewerRole.id, permissionId: permission.id },
+    const permissions = await prisma.permission.findMany({
+      where: { code: { in: ["gate:view", "gate:manage"] } },
+    })
+    await prisma.rolePermission.createMany({
+      data: permissions.map((permission) => ({ roleId: viewerRole.id, permissionId: permission.id })),
     })
     const admin = await prisma.user.create({
       data: {
@@ -189,6 +192,7 @@ describe.skipIf(!TEST_DATABASE_URL)("QR gate scans (integration)", () => {
     expect(res.body.data.qrEnabled).toBe(true)
     expect(res.body.data.deviceName).toBe("Main Gate Tablet")
     expect(res.body.data.today.entryStart).toBe("07:30")
+    expect(res.body.data.today.lateCutoff).toBe("07:45")
   })
 
   it("records unknown cards without student data", async () => {
@@ -243,12 +247,48 @@ describe.skipIf(!TEST_DATABASE_URL)("QR gate scans (integration)", () => {
     const res = await request(app)
       .post("/api/v1/gate/scan")
       .set("X-Gate-Device-Key", deviceKey)
-      .send({ cardToken: cardAToken, localDate: "2026-03-17", localTime: "07:45" })
+      .send({ cardToken: cardAToken, localDate: "2026-03-17", localTime: "07:46" })
     expect(res.status).toBe(201)
     expect(res.body.data).toMatchObject({
       result: "ACCEPTED",
       direction: "ENTRY",
       attendanceStatus: "LATE",
+      attendanceUpdated: true,
+    })
+  })
+
+  it("uses the configured late cutoff from a daily timing override", async () => {
+    const invalid = await adminAgent.put("/api/v1/gate/timings/daily/2026-03-24").send({
+      isSchoolDay: true,
+      entryStart: "07:30",
+      entryEnd: "09:00",
+      lateCutoff: "07:00",
+      exitStart: "13:00",
+      exitEnd: "15:00",
+    })
+    expect(invalid.status).toBe(400)
+
+    const put = await adminAgent.put("/api/v1/gate/timings/daily/2026-03-24").send({
+      isSchoolDay: true,
+      entryStart: "07:30",
+      entryEnd: "09:00",
+      lateCutoff: "08:15",
+      exitStart: "13:00",
+      exitEnd: "15:00",
+      note: "Late cutoff test",
+    })
+    expect(put.status).toBe(200)
+    expect(put.body.data.lateCutoff).toBe("08:15")
+
+    const res = await request(app)
+      .post("/api/v1/gate/scan")
+      .set("X-Gate-Device-Key", deviceKey)
+      .send({ cardToken: cardAToken, localDate: "2026-03-24", localTime: "08:00" })
+    expect(res.status).toBe(201)
+    expect(res.body.data).toMatchObject({
+      result: "ACCEPTED",
+      direction: "ENTRY",
+      attendanceStatus: "PRESENT",
       attendanceUpdated: true,
     })
   })

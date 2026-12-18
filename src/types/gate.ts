@@ -26,6 +26,7 @@ export interface GateWindow {
   isSchoolDay: boolean
   entryStart: string
   entryEnd: string
+  lateCutoff: string
   exitStart: string
   exitEnd: string
 }
