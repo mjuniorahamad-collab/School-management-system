@@ -115,6 +115,16 @@ export function formatFullDate(isoDate: string): string {
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`
 }
 
+/** Formats a canonical `YYYY-MM-DD` date without local-timezone day shift. */
+export function formatCalendarDate(dateOnly: string): string {
+  const parts = dateOnly.split("-")
+  const year = Number(parts[0])
+  const month = Number(parts[1])
+  const day = Number(parts[2])
+  if (!year || !month || !day || month < 1 || month > 12) return dateOnly
+  return `${day} ${MONTHS_SHORT[month - 1]} ${year}`
+}
+
 export function formatTime(timeLabel: string): string {
   return timeLabel
 }

@@ -9,7 +9,7 @@ import {
   describeReportCardGeneration,
   formatReportCardPercentage,
 } from "@/lib/reportCardLifecycle"
-import { formatFullDate } from "@/lib/format"
+import { formatCalendarDate } from "@/lib/format"
 import type { StudentListItem } from "@/types/students"
 
 /**
@@ -123,8 +123,8 @@ export function GenerateConfirmPanel({
       {blockedBySessionEnd && attendance && (
         <Notice>
           Annual report cards can be generated only after the academic session ends. This session
-          ends on {formatFullDate(`${attendance.sessionEndDate}T00:00:00.000Z`)}. Generate after that
-          date, when the full-session attendance is complete.
+          ends on {formatCalendarDate(attendance.sessionEndDate)}. Generate after that date, when
+          the full-session attendance is complete.
         </Notice>
       )}
 
