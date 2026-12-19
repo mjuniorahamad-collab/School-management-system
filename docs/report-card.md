@@ -196,6 +196,16 @@ absence policy) **and required signatory configuration** — is a **blocker**:
 
 ## 8. Publication preconditions and immutability
 
+### 8.0 Generation timing
+
+Annual report cards freeze full-session attendance, so generation is allowed
+**only after the academic session end date has passed** (the first day after
+`endDate`, UTC). Before then the API refuses generation with
+`REPORT_CARD_SESSION_NOT_ENDED`, and the attendance-validity preview returns
+`sessionEnded: false` with the session's `sessionEndDate` so the UI disables the
+Generate action. No partial-year draft is created or frozen.
+
+
 Default publication mode `REQUIRE_DECISION`. The academic publication preconditions are:
 all scheme exam types `RESOLVED`, no `PENDING`, academic pass policy configured and
 resolved, and the overall result resolved to `PASS` or `FAIL`.
@@ -410,8 +420,9 @@ promotion decisions, server-side PDF generation, advanced notification delivery.
 
 The Result Sheet and its rounding, aggregate and completeness semantics are unchanged.
 Existing attendance marking and summary behaviour are unchanged except where the
-calendar/register model is explicitly added. Report-card generation requires a
-finalizable attendance summary: unconfirmed calendars, unverified registers, missing
-records under verified registers, and missing/overlapping/unconfirmed placement
-history block generation with an actionable blocker list. Attendance percentage itself
-never blocks publication. Manual academic results and promotion are outside V1.
+calendar/register model is explicitly added. Report-card generation requires the
+academic session to have ended and a finalizable full-session attendance summary:
+unconfirmed calendars, unverified registers, missing records under verified registers,
+and missing/overlapping/unconfirmed placement history block generation with an
+actionable blocker list. Attendance percentage itself never blocks publication.
+Manual academic results and promotion are outside V1.

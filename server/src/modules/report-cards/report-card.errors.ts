@@ -9,6 +9,7 @@ import {
   REPORT_CARD_INVALID_STATE,
   REPORT_CARD_NOT_PUBLISHABLE,
   REPORT_CARD_REISSUE_REASON_REQUIRED,
+  REPORT_CARD_SESSION_NOT_ENDED,
   REPORT_CARD_SIGNATORIES_INVALID,
   REPORT_CARD_SIGNATORIES_REQUIRED,
   badRequestError,
@@ -21,6 +22,19 @@ export function reportCardNotFoundError(): ApiError {
 
 export function reportCardSchemeNotFoundError(): ApiError {
   return notFoundError("Report card scheme not found")
+}
+
+/**
+ * Annual report cards freeze full-session attendance, so generation is refused
+ * until the academic session end date has passed. The card is not generated or
+ * partially frozen before then.
+ */
+export function reportCardSessionNotEndedError(sessionName: string, endDate: string): ApiError {
+  return new ApiError(
+    400,
+    REPORT_CARD_SESSION_NOT_ENDED,
+    `Annual report cards can only be generated after the academic session ends. ${sessionName} ends on ${endDate}; generate after that date when the full-session attendance is complete.`,
+  )
 }
 
 export function invalidReportCardStateError(message: string): ApiError {

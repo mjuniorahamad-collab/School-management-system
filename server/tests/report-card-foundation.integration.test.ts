@@ -407,6 +407,14 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
         },
       })
 
+      // Report-card generation requires the session to have ended. Keep the
+      // shared fixture session active for the attendance-register tests above,
+      // then close it before the report-card generation suite.
+      await prisma.academicSession.update({
+        where: { id: fixtures.sessionId },
+        data: { endDate: new Date("2026-04-02T00:00:00.000Z") },
+      })
+
       // Attendance gate fixture: every date in the session window is
       // authoritative (authored calendar-day rows), with one instructional date
       // that has a VERIFIED section register and a complete PRESENT record for
@@ -416,7 +424,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
         where: { schoolId: fixtures.schoolId, academicSessionId: fixtures.sessionId },
       })
       const windowStart = new Date("2026-04-01T00:00:00.000Z")
-      const windowEnd = new Date("2027-03-31T00:00:00.000Z")
+      const windowEnd = new Date("2026-04-02T00:00:00.000Z")
       const calendarDays: Prisma.CalendarDayCreateManyInput[] = []
       for (
         let cursor = new Date(windowStart);
@@ -473,6 +481,8 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
       expect(preview.body.data).toMatchObject({
         studentId: studentA.id,
         academicSessionId: fixtures.sessionId,
+        sessionEndDate: "2026-04-02",
+        sessionEnded: true,
         blocked: false,
         blockers: [],
         attendancePercentage: "100.00",

@@ -11,8 +11,9 @@ The attendance percentage (§9) and deterministic blocking rule (§10) are imple
 by the pure engine in `server/src/modules/attendance/attendance-validity.rules.ts` and
 the DB-backed loader in `attendance-validity.service.ts`. They are used by:
 - the preview endpoint `GET /api/v1/report-cards/attendance-validity`;
-- report-card generation, which is blocked by attendance data-quality blockers and
-  freezes the attendance summary in the v2 snapshot (legacy snapshots without
+- report-card generation, which is allowed only after the academic session end date
+  has passed, is blocked by attendance data-quality blockers, and freezes the
+  full-session attendance summary in the v2 snapshot (legacy snapshots without
   attendance stay valid);
 - the report-card confirm, summary and print frontend surfaces.
 

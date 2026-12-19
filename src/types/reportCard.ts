@@ -359,6 +359,8 @@ export interface AttendanceValidityBlocker {
 export interface StudentAttendanceValidity extends ReportCardSnapshotAttendance {
   studentId: string
   academicSessionId: string
+  sessionEndDate: string
+  sessionEnded: boolean
   blocked: boolean
   blockers: AttendanceValidityBlocker[]
   warnings: string[]

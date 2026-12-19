@@ -5,6 +5,7 @@
 import type { Prisma } from "@prisma/client"
 import { getPrisma } from "../../lib/database.js"
 import { badRequestError, notFoundError, serviceUnavailableError } from "../../lib/ApiError.js"
+import { isAcademicSessionEnded } from "../report-cards/report-card.session.js"
 import { computeAttendanceValidity } from "./attendance-validity.rules.js"
 import type {
   AttendanceCalendarDayInput,
@@ -35,6 +36,10 @@ export interface StudentAttendanceValidityParams {
 export interface StudentAttendanceValidityResult extends AttendanceValidityResult {
   studentId: string
   academicSessionId: string
+  /** Canonical `YYYY-MM-DD` end date of the session the window belongs to. */
+  sessionEndDate: string
+  /** True only on the first day after the session end date (UTC). */
+  sessionEnded: boolean
 }
 
 function dateOnly(value: Date): string {
@@ -66,7 +71,8 @@ export async function getStudentAttendanceValidity(
   if (!session) throw badRequestError("Academic session not found")
 
   const sessionStart = dateOnly(session.startDate)
-  const sessionEnd = dateOnly(session.endDate)
+  const sessionEndDate = dateOnly(session.endDate)
+  const sessionEnd = sessionEndDate
   const admissionDate = dateOnly(student.admissionDate)
   const leftAt = student.leftAt ? dateOnly(student.leftAt) : null
 
@@ -183,7 +189,13 @@ export async function getStudentAttendanceValidity(
     records: mappedRecords,
   })
 
-  return { studentId, academicSessionId, ...result }
+  return {
+    studentId,
+    academicSessionId,
+    sessionEndDate,
+    sessionEnded: isAcademicSessionEnded(sessionEndDate),
+    ...result,
+  }
 }
 
 async function requirePrisma(): Promise<PrismaClient> {

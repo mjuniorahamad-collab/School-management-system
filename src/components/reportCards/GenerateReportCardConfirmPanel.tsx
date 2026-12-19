@@ -9,6 +9,7 @@ import {
   describeReportCardGeneration,
   formatReportCardPercentage,
 } from "@/lib/reportCardLifecycle"
+import { formatFullDate } from "@/lib/format"
 import type { StudentListItem } from "@/types/students"
 
 /**
@@ -44,11 +45,13 @@ export function GenerateConfirmPanel({
   const checkingExisting = existingQuery.isPending || existingQuery.isError
   const checkingAttendance = attendanceQuery.isPending || attendanceQuery.isError
   const blockedByAttendance = attendance?.blocked ?? true
+  const blockedBySessionEnd = attendance?.sessionEnded === false
   const submitDisabled =
     generateMutation.isPending ||
     checkingExisting ||
     checkingAttendance ||
     blockedByAttendance ||
+    blockedBySessionEnd ||
     blockedByDraft ||
     reasonMissing ||
     !classId
@@ -115,6 +118,14 @@ export function GenerateConfirmPanel({
             Retry
           </Button>
         </div>
+      )}
+
+      {blockedBySessionEnd && attendance && (
+        <Notice>
+          Annual report cards can be generated only after the academic session ends. This session
+          ends on {formatFullDate(`${attendance.sessionEndDate}T00:00:00.000Z`)}. Generate after that
+          date, when the full-session attendance is complete.
+        </Notice>
       )}
 
       {attendance && (

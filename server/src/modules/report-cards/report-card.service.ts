@@ -17,10 +17,12 @@ import {
   reportCardNotPublishableError,
   reportCardReissueReasonRequiredError,
   reportCardSchemeNotFoundError,
+  reportCardSessionNotEndedError,
   reportCardSignatoriesInvalidError,
   reportCardSignatoriesRequiredError,
 } from "./report-card.errors.js"
 import { resolveSchemeExams } from "./report-card.resolution.js"
+import { isAcademicSessionEnded } from "./report-card.session.js"
 import { hashSnapshot } from "./report-card.snapshot.js"
 import {
   buildSnapshotV2,
@@ -258,10 +260,16 @@ async function generateInTransaction(
   // freeze a raw id (or a blank label) where a human-readable name belongs.
   const session = await tx.academicSession.findFirst({
     where: { id: input.academicSessionId, schoolId },
-    select: { id: true, name: true },
+    select: { id: true, name: true, endDate: true },
   })
   if (!session) {
     throw reportCardGenerationBlockedError("Report card references an academic session that no longer exists")
+  }
+  const sessionEndDate = toDateString(session.endDate)
+  if (!isAcademicSessionEnded(sessionEndDate)) {
+    // Annual cards freeze the whole session's attendance; never generate or
+    // partially freeze a draft while the session is still running.
+    throw reportCardSessionNotEndedError(session.name, sessionEndDate)
   }
 
   const classRecord = await tx.class.findFirst({

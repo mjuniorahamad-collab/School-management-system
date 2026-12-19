@@ -18,7 +18,7 @@ vi.mock("../src/lib/database.js", () => ({
 }))
 
 import { getPrisma } from "../src/lib/database.js"
-import { ApiError } from "../src/lib/ApiError.js"
+import { ApiError, REPORT_CARD_SESSION_NOT_ENDED } from "../src/lib/ApiError.js"
 import {
   generateReportCard,
   getReportCard,
@@ -257,6 +257,7 @@ interface HarnessOptions {
   listRows?: Array<Record<string, unknown>>
   createError?: unknown
   attendance?: AttendanceHarnessOptions
+  sessionEndDate?: Date
 }
 
 interface Call {
@@ -344,7 +345,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     id: SESSION_ID,
     name: "2026-2027",
     startDate: attendanceDate,
-    endDate: attendanceDate,
+    endDate: options.sessionEndDate ?? attendanceDate,
   }
   const classRow = { id: CLASS_ID, name: "Grade 1" }
   const brandingRows = options.schoolSettings ?? []
@@ -1019,6 +1020,21 @@ describe("generateReportCard — domain errors (database-free)", () => {
     const api = error as ApiError
     expect(api.statusCode).toBe(503)
     expect(api.code).toBe("SERVICE_UNAVAILABLE")
+  })
+
+  it("blocks generation until the academic session has ended", async () => {
+    const futureEnd = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+    const harness = makeHarness({ sessionEndDate: futureEnd })
+
+    const error = await captureError(generateReportCard(INPUT, ACTOR))
+    const api = error as ApiError
+
+    expect(api).toBeInstanceOf(ApiError)
+    expect(api.statusCode).toBe(400)
+    expect(api.code).toBe(REPORT_CARD_SESSION_NOT_ENDED)
+    expect(api.message).toContain("only be generated after the academic session ends")
+    expect(api.message).toContain(futureEnd.toISOString().slice(0, 10))
+    expect(callsOf(harness.calls, "reportCard.create")).toHaveLength(0)
   })
 })
 
