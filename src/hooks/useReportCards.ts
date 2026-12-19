@@ -11,3 +11,12 @@ export function useReportCards(query: ReportCardListQuery = {}) {
     placeholderData: (previous) => previous,
   })
 }
+
+/** Attendance percentage + blocking-rule preview for one student/session. */
+export function useAttendanceValidity(studentId: string, academicSessionId: string) {
+  return useQuery({
+    queryKey: reportCardKeys.attendanceValidity(studentId, academicSessionId),
+    queryFn: () => reportCardService.getAttendanceValidity(studentId, academicSessionId),
+    enabled: Boolean(studentId && academicSessionId),
+  })
+}

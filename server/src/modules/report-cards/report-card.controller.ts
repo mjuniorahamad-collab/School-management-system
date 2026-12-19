@@ -13,7 +13,9 @@ import * as reportCardService from "./report-card.service.js"
 import {
   generateReportCardSchema,
   listReportCardsSchema,
+  reportCardAttendanceValidityQuerySchema,
 } from "./report-card.api.schema.js"
+import { getAttendanceValidityForStudent } from "../attendance/attendance-validity.service.js"
 
 function requireAuth(req: { auth?: AuthUser }): {
   schoolId: string
@@ -46,6 +48,16 @@ export const listReportCardsHandler: RequestHandler = async (req, res) => {
 export const getReportCardHandler: RequestHandler = async (req, res) => {
   const { schoolId } = requireAuth(req)
   res.json(ok(await reportCardService.getReportCard(routeParam(req.params.id), schoolId)))
+}
+
+export const getReportCardAttendanceValidityHandler: RequestHandler = async (req, res) => {
+  const query = parseWithZod(
+    reportCardAttendanceValidityQuerySchema,
+    req.query,
+    "Invalid attendance validity query",
+  )
+  const { schoolId } = requireAuth(req)
+  res.json(ok(await getAttendanceValidityForStudent({ schoolId, ...query })))
 }
 
 export const generateReportCardHandler: RequestHandler = async (req, res) => {

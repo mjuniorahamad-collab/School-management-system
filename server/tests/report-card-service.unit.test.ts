@@ -57,6 +57,36 @@ const INPUT: GenerateReportCardInput = {
   sectionId: null,
 }
 
+const ATTENDANCE_DATE = new Date("2026-06-01T00:00:00.000Z")
+
+interface AttendanceHarnessOptions {
+  periods?: Array<{
+    id: string
+    enrollmentId: string
+    classId: string
+    sectionId: string | null
+    effectiveFrom: Date
+    effectiveTo: Date | null
+    confirmedAt: Date | null
+  }>
+  calendar?: { workingWeekdays: string[]; confirmedAt: Date | null } | null
+  calendarDays?: Array<{
+    date: Date
+    kind: string
+    instructionalValue: { toString(): string }
+    source: string
+    confirmedAt: Date | null
+  }>
+  registers?: Array<{
+    id: string
+    classId: string
+    sectionId: string | null
+    date: Date
+    status: string
+  }>
+  records?: Array<{ id: string; enrollmentId: string; date: Date; status: string }>
+}
+
 function dec(value: number): Prisma.Decimal {
   return new Prisma.Decimal(value)
 }
@@ -226,6 +256,7 @@ interface HarnessOptions {
   listTotal?: number
   listRows?: Array<Record<string, unknown>>
   createError?: unknown
+  attendance?: AttendanceHarnessOptions
 }
 
 interface Call {
@@ -243,6 +274,52 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     calls.push({ op, args })
   }
 
+  const attendanceDate = ATTENDANCE_DATE
+  const attendance = options.attendance ?? {}
+  const attendancePeriods = attendance.periods ?? [
+    {
+      id: "period-1",
+      enrollmentId: ENROLLMENT_ID,
+      classId: CLASS_ID,
+      sectionId: null,
+      effectiveFrom: attendanceDate,
+      effectiveTo: null,
+      confirmedAt: attendanceDate,
+    },
+  ]
+  const attendanceCalendar =
+    attendance.calendar === undefined
+      ? {
+          workingWeekdays: [
+            "MONDAY",
+            "TUESDAY",
+            "WEDNESDAY",
+            "THURSDAY",
+            "FRIDAY",
+            "SATURDAY",
+            "SUNDAY",
+          ],
+          confirmedAt: attendanceDate,
+        }
+      : attendance.calendar
+  const attendanceCalendarDays = attendance.calendarDays ?? []
+  const attendanceRegisters = attendance.registers ?? [
+    {
+      id: "register-1",
+      classId: CLASS_ID,
+      sectionId: null,
+      date: attendanceDate,
+      status: "VERIFIED",
+    },
+  ]
+  const attendanceRecords = attendance.records ?? [
+    {
+      id: "record-1",
+      enrollmentId: ENROLLMENT_ID,
+      date: attendanceDate,
+      status: "PRESENT",
+    },
+  ]
   const student =
     options.student === undefined
       ? {
@@ -251,6 +328,8 @@ function makeHarness(options: HarnessOptions = {}): Harness {
           firstName: "Aria",
           middleName: null,
           lastName: "Khan",
+          admissionDate: attendanceDate,
+          leftAt: null,
         }
       : options.student
   const enrollment =
@@ -261,7 +340,12 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     options.school === undefined
       ? { id: SCHOOL_ID, name: "Bright Future International School" }
       : options.school
-  const sessionRow = { id: SESSION_ID, name: "2026-2027" }
+  const sessionRow = {
+    id: SESSION_ID,
+    name: "2026-2027",
+    startDate: attendanceDate,
+    endDate: attendanceDate,
+  }
   const classRow = { id: CLASS_ID, name: "Grade 1" }
   const brandingRows = options.schoolSettings ?? []
   const signatoryValue =
@@ -334,6 +418,36 @@ function makeHarness(options: HarnessOptions = {}): Harness {
       findFirst: vi.fn(async (args: Record<string, unknown>) => {
         rec("academicSession.findFirst", args)
         return sessionRow
+      }),
+    },
+    studentEnrollmentPeriod: {
+      findMany: vi.fn(async (args: Record<string, unknown>) => {
+        rec("studentEnrollmentPeriod.findMany", args)
+        return attendancePeriods
+      }),
+    },
+    academicCalendar: {
+      findFirst: vi.fn(async (args: Record<string, unknown>) => {
+        rec("academicCalendar.findFirst", args)
+        return attendanceCalendar
+      }),
+    },
+    calendarDay: {
+      findMany: vi.fn(async (args: Record<string, unknown>) => {
+        rec("calendarDay.findMany", args)
+        return attendanceCalendarDays
+      }),
+    },
+    attendanceRegister: {
+      findMany: vi.fn(async (args: Record<string, unknown>) => {
+        rec("attendanceRegister.findMany", args)
+        return attendanceRegisters
+      }),
+    },
+    attendanceRecord: {
+      findMany: vi.fn(async (args: Record<string, unknown>) => {
+        rec("attendanceRecord.findMany", args)
+        return attendanceRecords
       }),
     },
     class: {
@@ -505,6 +619,16 @@ describe("generateReportCard — happy path and persistence (database-free)", ()
       marks: [{ examId: EXAM_1, maxMarks: "100", obtainedMarks: "75", status: "SCORED" }],
     })
     expect(snapshot.signatories).toEqual([{ role: "Class Teacher", name: "Ms. A. Sharma" }])
+    expect(snapshot.attendance).toMatchObject({
+      attendancePercentage: "100.00",
+      instructionalDays: 1,
+      verifiedInstructionalDays: 1,
+      presentDays: 1,
+      lateDays: 0,
+      absentDays: 0,
+      totalWeightedUnits: 2,
+      earnedWeightedUnits: 2,
+    })
   })
 
   it("persists the exam resolutions as frozen rows", async () => {
@@ -895,6 +1019,165 @@ describe("generateReportCard — domain errors (database-free)", () => {
     const api = error as ApiError
     expect(api.statusCode).toBe(503)
     expect(api.code).toBe("SERVICE_UNAVAILABLE")
+  })
+})
+
+describe("generateReportCard — attendance gate (database-free)", () => {
+  function attendanceHarness(overrides: AttendanceHarnessOptions): Harness {
+    const { result, instance: exam } = resolvedExam(EXAM_1, TYPE_1, [
+      mark({ maxMarks: 100, obtained: 70 }),
+    ])
+    return makeHarness({
+      classScheme: scheme({ exams: [schemeExam(TYPE_1, 1, "Term 1")] }),
+      examResults: [result],
+      examInstances: [exam],
+      examSubjects: [{ examId: EXAM_1, subjectId: SUBJECT_1, maxMarks: dec(100) }],
+      attendance: overrides,
+    })
+  }
+
+  it("blocks generation when the attendance calendar is unconfirmed", async () => {
+    const harness = attendanceHarness({
+      calendar: { workingWeekdays: ["MONDAY"], confirmedAt: null },
+    })
+
+    const error = await captureError(generateReportCard(INPUT, ACTOR))
+    const api = error as ApiError
+
+    expect(api).toBeInstanceOf(ApiError)
+    expect(api.statusCode).toBe(400)
+    expect(api.message).toContain("blocked by attendance data")
+    expect(api.message).toContain("calendar is not confirmed")
+    expect(api.details).toMatchObject({
+      blockers: [{ code: "CALENDAR_DATE_UNKNOWN", date: "2026-06-01" }],
+    })
+    expect(callsOf(harness.calls, "reportCard.create")).toHaveLength(0)
+  })
+
+  it("blocks generation when the attendance register is not VERIFIED", async () => {
+    const harness = attendanceHarness({
+      registers: [
+        {
+          id: "register-1",
+          classId: CLASS_ID,
+          sectionId: null,
+          date: ATTENDANCE_DATE,
+          status: "SUBMITTED",
+        },
+      ],
+      records: [],
+    })
+
+    const error = await captureError(generateReportCard(INPUT, ACTOR))
+    const api = error as ApiError
+
+    expect(api).toBeInstanceOf(ApiError)
+    expect(api.statusCode).toBe(400)
+    expect(api.message).toContain("blocked by attendance data")
+    expect(api.details).toMatchObject({
+      blockers: [{ code: "REGISTER_NOT_VERIFIED", date: "2026-06-01" }],
+    })
+    expect(callsOf(harness.calls, "reportCard.create")).toHaveLength(0)
+  })
+
+  it("blocks generation when a VERIFIED register is missing the student's record", async () => {
+    const harness = attendanceHarness({ records: [] })
+
+    const error = await captureError(generateReportCard(INPUT, ACTOR))
+    const api = error as ApiError
+
+    expect(api).toBeInstanceOf(ApiError)
+    expect(api.statusCode).toBe(400)
+    expect(api.message).toContain("missing the student's attendance record")
+    expect(api.details).toMatchObject({
+      blockers: [{ code: "ATTENDANCE_RECORD_MISSING", date: "2026-06-01" }],
+    })
+    expect(callsOf(harness.calls, "reportCard.create")).toHaveLength(0)
+  })
+
+  it("blocks generation when placement history is unconfirmed for a window date", async () => {
+    const harness = attendanceHarness({
+      periods: [
+        {
+          id: "period-1",
+          enrollmentId: ENROLLMENT_ID,
+          classId: CLASS_ID,
+          sectionId: null,
+          effectiveFrom: ATTENDANCE_DATE,
+          effectiveTo: null,
+          confirmedAt: null,
+        },
+      ],
+    })
+
+    const error = await captureError(generateReportCard(INPUT, ACTOR))
+    const api = error as ApiError
+
+    expect(api).toBeInstanceOf(ApiError)
+    expect(api.statusCode).toBe(400)
+    expect(api.message).toContain("blocked by attendance data")
+    expect(api.details).toMatchObject({
+      blockers: [{ code: "PLACEMENT_UNCONFIRMED", date: "2026-06-01" }],
+    })
+    expect(callsOf(harness.calls, "reportCard.create")).toHaveLength(0)
+  })
+
+  it("blocks generation when placement history overlaps on a window date", async () => {
+    const harness = attendanceHarness({
+      periods: [
+        {
+          id: "period-1",
+          enrollmentId: ENROLLMENT_ID,
+          classId: CLASS_ID,
+          sectionId: null,
+          effectiveFrom: ATTENDANCE_DATE,
+          effectiveTo: null,
+          confirmedAt: ATTENDANCE_DATE,
+        },
+        {
+          id: "period-2",
+          enrollmentId: "enrollment-2",
+          classId: CLASS_ID,
+          sectionId: null,
+          effectiveFrom: ATTENDANCE_DATE,
+          effectiveTo: null,
+          confirmedAt: ATTENDANCE_DATE,
+        },
+      ],
+    })
+
+    const error = await captureError(generateReportCard(INPUT, ACTOR))
+    const api = error as ApiError
+
+    expect(api).toBeInstanceOf(ApiError)
+    expect(api.statusCode).toBe(400)
+    expect(api.details).toMatchObject({
+      blockers: [{ code: "PLACEMENT_OVERLAP", date: "2026-06-01" }],
+    })
+    expect(callsOf(harness.calls, "reportCard.create")).toHaveLength(0)
+  })
+
+  it("allows generation at 0% attendance and freezes the attendance summary", async () => {
+    const harness = attendanceHarness({
+      records: [
+        {
+          id: "record-1",
+          enrollmentId: ENROLLMENT_ID,
+          date: ATTENDANCE_DATE,
+          status: "ABSENT",
+        },
+      ],
+    })
+
+    const created = await generateReportCard(INPUT, ACTOR)
+    expect((created as { id: string }).id).toBe("rc-created")
+    const snapshot = createData(harness.calls).snapshot as Record<string, unknown>
+    expect(snapshot.attendance).toMatchObject({
+      attendancePercentage: "0.00",
+      presentDays: 0,
+      lateDays: 0,
+      absentDays: 1,
+    })
   })
 })
 

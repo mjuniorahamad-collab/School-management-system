@@ -252,6 +252,7 @@ function makeGenerateHarness(options: GenerateHarnessOptions = {}): GenerateHarn
   ]
   const examSubjects = [{ examId: EXAM_1, subjectId: SUBJECT_1, maxMarks: decimal(100) }]
 
+  const attendanceDate = new Date("2026-06-01T00:00:00.000Z")
   const tx = {
     student: {
       findFirst: vi.fn(async () => ({
@@ -260,12 +261,70 @@ function makeGenerateHarness(options: GenerateHarnessOptions = {}): GenerateHarn
         firstName: "Aria",
         middleName: null,
         lastName: "Khan",
+        admissionDate: attendanceDate,
+        leftAt: null,
       })),
     },
     studentEnrollment: {
       findFirst: vi.fn(async () => ({ id: ENROLLMENT_ID, classId: CLASS_ID, sectionId: null })),
     },
-    academicSession: { findFirst: vi.fn(async () => ({ id: SESSION_ID, name: "2026-2027" })) },
+    academicSession: {
+      findFirst: vi.fn(async () => ({
+        id: SESSION_ID,
+        name: "2026-2027",
+        startDate: attendanceDate,
+        endDate: attendanceDate,
+      })),
+    },
+    studentEnrollmentPeriod: {
+      findMany: vi.fn(async () => [
+        {
+          id: "period-1",
+          enrollmentId: ENROLLMENT_ID,
+          classId: CLASS_ID,
+          sectionId: null,
+          effectiveFrom: attendanceDate,
+          effectiveTo: null,
+          confirmedAt: attendanceDate,
+        },
+      ]),
+    },
+    academicCalendar: {
+      findFirst: vi.fn(async () => ({
+        workingWeekdays: [
+          "MONDAY",
+          "TUESDAY",
+          "WEDNESDAY",
+          "THURSDAY",
+          "FRIDAY",
+          "SATURDAY",
+          "SUNDAY",
+        ],
+        confirmedAt: attendanceDate,
+      })),
+    },
+    calendarDay: { findMany: vi.fn(async () => []) },
+    attendanceRegister: {
+      findMany: vi.fn(async () => [
+        {
+          id: "register-1",
+          classId: CLASS_ID,
+          sectionId: null,
+          date: attendanceDate,
+          status: "VERIFIED",
+        },
+      ]),
+    },
+    attendanceRecord: {
+      findMany: vi.fn(async () => [
+        {
+          id: "record-1",
+          enrollmentId: ENROLLMENT_ID,
+          date: attendanceDate,
+          status: "PRESENT",
+        },
+      ]),
+    },
     class: { findFirst: vi.fn(async () => ({ id: CLASS_ID, name: "Grade 1" })) },
     section: { findFirst: vi.fn(async () => null) },
     subject: { findMany: vi.fn(async () => [{ id: SUBJECT_1, name: "Mathematics" }]) },

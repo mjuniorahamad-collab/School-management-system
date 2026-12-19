@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client"
+import { Prisma, PrismaClient } from "@prisma/client"
 import request from "supertest"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { createApp } from "../src/app.js"
@@ -35,6 +35,11 @@ const fixtures: Fixtures = {
   sectionId: "",
   adminPassword: "foundation-secret-123",
 }
+
+// The report-card attendance gate requires an authoritative calendar day on
+// every date in the student's window. The fixtures keep the long session window
+// valid with one instructional date and mark the other dates non-instructional.
+const ATTENDANCE_GATE_DATE = "2026-04-01"
 
 describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integration)", () => {
   let prisma: PrismaClient
@@ -100,6 +105,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
         effectiveFrom: new Date("2026-04-01T00:00:00.000Z"),
         effectiveTo: null,
         source: "AUTHORED",
+        confirmedAt: new Date("2026-04-01T00:05:00.000Z"),
       },
     })
 
@@ -400,6 +406,88 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
           exams: { create: [{ examTypeId: examType.id, weight: 1, sortOrder: 1 }] },
         },
       })
+
+      // Attendance gate fixture: every date in the session window is
+      // authoritative (authored calendar-day rows), with one instructional date
+      // that has a VERIFIED section register and a complete PRESENT record for
+      // student A. This keeps report-card generation valid without creating a
+      // register for every day of the year.
+      await prisma.calendarDay.deleteMany({
+        where: { schoolId: fixtures.schoolId, academicSessionId: fixtures.sessionId },
+      })
+      const windowStart = new Date("2026-04-01T00:00:00.000Z")
+      const windowEnd = new Date("2027-03-31T00:00:00.000Z")
+      const calendarDays: Prisma.CalendarDayCreateManyInput[] = []
+      for (
+        let cursor = new Date(windowStart);
+        cursor.getTime() <= windowEnd.getTime();
+        cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000)
+      ) {
+        const date = cursor.toISOString().slice(0, 10)
+        const isInstructional = date === ATTENDANCE_GATE_DATE
+        calendarDays.push({
+          schoolId: fixtures.schoolId,
+          academicSessionId: fixtures.sessionId,
+          date: cursor,
+          kind: isInstructional ? "INSTRUCTIONAL" : "NON_INSTRUCTIONAL",
+          instructionalValue: isInstructional ? 1 : 0,
+          label: isInstructional ? "First instructional day" : "Non-instructional fixture day",
+          source: "AUTHORED",
+        })
+      }
+      await prisma.calendarDay.createMany({ data: calendarDays })
+
+      await prisma.attendanceRegister.create({
+        data: {
+          schoolId: fixtures.schoolId,
+          academicSessionId: fixtures.sessionId,
+          classId: fixtures.classId,
+          sectionId: fixtures.sectionId,
+          scopeKey: fixtures.sectionId,
+          date: windowStart,
+          status: "VERIFIED",
+          expectedCount: 1,
+          verifiedAt: new Date("2026-04-01T08:00:00.000Z"),
+        },
+      })
+      await prisma.attendanceRecord.create({
+        data: {
+          schoolId: fixtures.schoolId,
+          academicSessionId: fixtures.sessionId,
+          classId: fixtures.classId,
+          sectionId: fixtures.sectionId,
+          date: windowStart,
+          studentId: studentA.id,
+          enrollmentId,
+          status: "PRESENT",
+        },
+      })
+    })
+
+    it("previews attendance validity and rejects invalid query params", async () => {
+      const preview = await adminAgent.get("/api/v1/report-cards/attendance-validity").query({
+        studentId: studentA.id,
+        academicSessionId: fixtures.sessionId,
+      })
+      expect(preview.status).toBe(200)
+      expect(preview.body.data).toMatchObject({
+        studentId: studentA.id,
+        academicSessionId: fixtures.sessionId,
+        blocked: false,
+        blockers: [],
+        attendancePercentage: "100.00",
+        instructionalDays: 1,
+        verifiedInstructionalDays: 1,
+        presentDays: 1,
+        lateDays: 0,
+        absentDays: 0,
+      })
+
+      const invalid = await adminAgent.get("/api/v1/report-cards/attendance-validity").query({
+        studentId: "not-a-uuid",
+        academicSessionId: fixtures.sessionId,
+      })
+      expect(invalid.status).toBe(400)
     })
 
     it("serializes concurrent generation for one scope: one new version, one conflict, clean lineage", async () => {
@@ -418,6 +506,14 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
       expect(first.status).toBe(201)
       expect(first.body.data.version).toBe(1)
       expect(first.body.data.status).toBe("DRAFT")
+      expect(first.body.data.snapshot.attendance).toMatchObject({
+        attendancePercentage: "100.00",
+        instructionalDays: 1,
+        verifiedInstructionalDays: 1,
+        presentDays: 1,
+        lateDays: 0,
+        absentDays: 0,
+      })
       const v1Id = first.body.data.id as string
 
       const publish = await adminAgent.post(`/api/v1/report-cards/${v1Id}/publish`)
@@ -486,13 +582,54 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
           admissionDate: new Date("2026-04-01T00:00:00.000Z"),
         },
       })
-      await prisma.studentEnrollment.create({
+      const enrollmentB = await prisma.studentEnrollment.create({
         data: {
           studentId: studentB.id,
           academicSessionId: fixtures.sessionId,
           classId: fixtures.classId,
           sectionId: fixtures.sectionId,
         },
+      })
+
+      // Student B needs the same finalized attendance data as student A for
+      // the attendance gate: a confirmed placement period and a PRESENT record
+      // on the one instructional fixture date.
+      const gateDate = new Date(`${ATTENDANCE_GATE_DATE}T00:00:00.000Z`)
+      await prisma.studentEnrollmentPeriod.create({
+        data: {
+          schoolId: fixtures.schoolId,
+          studentId: studentB.id,
+          academicSessionId: fixtures.sessionId,
+          enrollmentId: enrollmentB.id,
+          classId: fixtures.classId,
+          sectionId: fixtures.sectionId,
+          effectiveFrom: gateDate,
+          effectiveTo: null,
+          source: "AUTHORED",
+          confirmedAt: new Date("2026-04-01T00:05:00.000Z"),
+        },
+      })
+      await prisma.attendanceRecord.create({
+        data: {
+          schoolId: fixtures.schoolId,
+          academicSessionId: fixtures.sessionId,
+          classId: fixtures.classId,
+          sectionId: fixtures.sectionId,
+          date: gateDate,
+          studentId: studentB.id,
+          enrollmentId: enrollmentB.id,
+          status: "PRESENT",
+        },
+      })
+      await prisma.attendanceRegister.updateMany({
+        where: {
+          schoolId: fixtures.schoolId,
+          academicSessionId: fixtures.sessionId,
+          classId: fixtures.classId,
+          sectionId: fixtures.sectionId,
+          date: gateDate,
+        },
+        data: { expectedCount: 2 },
       })
 
       const examResult = await prisma.examResult.create({

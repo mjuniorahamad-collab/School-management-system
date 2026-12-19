@@ -5,6 +5,7 @@ import type {
   ReportCardDetail,
   ReportCardListQuery,
   ReportCardListResult,
+  StudentAttendanceValidity,
 } from "@/types/reportCard"
 
 // Data seam for the Annual Report Card module. Every method hits the real REST
@@ -39,6 +40,14 @@ export const reportCardService = {
   },
   get(id: string): Promise<ReportCardDetail> {
     return api.get<ReportCardDetail>(`/report-cards/${id}`)
+  },
+  /** Attendance percentage and data-quality blockers for one student/session. */
+  getAttendanceValidity(
+    studentId: string,
+    academicSessionId: string,
+  ): Promise<StudentAttendanceValidity> {
+    const params = new URLSearchParams({ studentId, academicSessionId })
+    return api.get<StudentAttendanceValidity>(`/report-cards/attendance-validity?${params.toString()}`)
   },
   generate(input: GenerateReportCardInput): Promise<ReportCardDetail> {
     return api.post<ReportCardDetail>("/report-cards/generate", input)

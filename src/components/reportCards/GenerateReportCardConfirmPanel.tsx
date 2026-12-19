@@ -4,8 +4,11 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useGenerateReportCard } from "@/hooks/useReportCardMutations"
-import { useReportCards } from "@/hooks/useReportCards"
-import { describeReportCardGeneration } from "@/lib/reportCardLifecycle"
+import { useAttendanceValidity, useReportCards } from "@/hooks/useReportCards"
+import {
+  describeReportCardGeneration,
+  formatReportCardPercentage,
+} from "@/lib/reportCardLifecycle"
 import type { StudentListItem } from "@/types/students"
 
 /**
@@ -27,18 +30,28 @@ export function GenerateConfirmPanel({
     academicSessionId: sessionId,
     pageSize: 100,
   })
+  const attendanceQuery = useAttendanceValidity(student.id, sessionId)
   const generateMutation = useGenerateReportCard()
   const [reissueReason, setReissueReason] = useState("")
 
   const preconditions = describeReportCardGeneration(existingQuery.data?.items ?? [])
   const classId = student.class?.id ?? ""
   const sectionId = student.section?.id ?? null
+  const attendance = attendanceQuery.data
 
   const reasonMissing = preconditions.requiresReissueReason && reissueReason.trim().length === 0
   const blockedByDraft = preconditions.hasActiveDraft
   const checkingExisting = existingQuery.isPending || existingQuery.isError
+  const checkingAttendance = attendanceQuery.isPending || attendanceQuery.isError
+  const blockedByAttendance = attendance?.blocked ?? true
   const submitDisabled =
-    generateMutation.isPending || checkingExisting || blockedByDraft || reasonMissing || !classId
+    generateMutation.isPending ||
+    checkingExisting ||
+    checkingAttendance ||
+    blockedByAttendance ||
+    blockedByDraft ||
+    reasonMissing ||
+    !classId
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -88,6 +101,52 @@ export function GenerateConfirmPanel({
           <Button type="button" variant="outline" size="sm" onClick={() => void existingQuery.refetch()}>
             Retry
           </Button>
+        </div>
+      )}
+
+      {attendanceQuery.isPending && (
+        <p className="text-xs text-muted-foreground">Checking attendance data…</p>
+      )}
+
+      {attendanceQuery.isError && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+          <p className="text-sm text-destructive">Could not check attendance data.</p>
+          <Button type="button" variant="outline" size="sm" onClick={() => void attendanceQuery.refetch()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {attendance && (
+        <div className="flex flex-col gap-2 rounded-lg border bg-background/60 p-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <span className="text-sm font-medium text-foreground">Attendance</span>
+            <span className="text-sm tabular-nums text-foreground">
+              {formatReportCardPercentage(attendance.attendancePercentage)}
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Present {attendance.presentDays} · Late {attendance.lateDays} · Absent{" "}
+            {attendance.absentDays} · Verified days {attendance.verifiedInstructionalDays} of{" "}
+            {attendance.instructionalDays}
+          </p>
+          {attendance.blocked && (
+            <Notice>
+              Attendance data blocks report card generation. Resolve these issues first:
+              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                {attendance.blockers.slice(0, 6).map((blocker, index) => (
+                  <li key={`${blocker.code}-${blocker.date ?? "none"}-${index}`}>
+                    {blocker.message}
+                  </li>
+                ))}
+              </ul>
+              {attendance.blockers.length > 6 && (
+                <span className="mt-1 block">
+                  +{attendance.blockers.length - 6} more issue(s).
+                </span>
+              )}
+            </Notice>
+          )}
         </div>
       )}
 

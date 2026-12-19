@@ -1,16 +1,23 @@
 # Academic Calendar & Attendance Validity
 
-Status: **Phase 1 backend foundation implemented.** The authoritative academic
-calendar, the enrollment placement history, and attendance-register completeness are
-implemented as RBAC-guarded endpoints (`/api/v1/academic-calendar`,
-`/api/v1/enrollment-history`, `/api/v1/attendance/registers`) backed by the
+Status: **implemented.** The authoritative academic calendar, the enrollment
+placement history, and attendance-register completeness are implemented as
+RBAC-guarded endpoints (`/api/v1/academic-calendar`, `/api/v1/enrollment-history`,
+`/api/v1/attendance/registers`) backed by the
 `20261015000000_academic_calendar_enrollment_foundation` migration (new tables
 `AcademicCalendar`, `CalendarDay`, `StudentEnrollmentPeriod`, `AttendanceRegister`).
 
-Not yet implemented: the Report Card publication/blocking rule (§10), attendance
-percentage (§9), every frontend surface, and the DB-backed integration suite has not
-been run against a real database. Anything below not yet backed by code remains a
-proposal.
+The attendance percentage (§9) and deterministic blocking rule (§10) are implemented
+by the pure engine in `server/src/modules/attendance/attendance-validity.rules.ts` and
+the DB-backed loader in `attendance-validity.service.ts`. They are used by:
+- the preview endpoint `GET /api/v1/report-cards/attendance-validity`;
+- report-card generation, which is blocked by attendance data-quality blockers and
+  freezes the attendance summary in the v2 snapshot (legacy snapshots without
+  attendance stay valid);
+- the report-card confirm, summary and print frontend surfaces.
+
+DB-backed integration tests cover the attendance gate and preview endpoint. Anything
+below not backed by code remains a proposal.
 
 ## 1. Purpose and scope
 

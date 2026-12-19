@@ -10,6 +10,8 @@ export const reportCardKeys = {
   list: (query: ReportCardListQuery) => ["report-cards", "list", query] as const,
   details: () => ["report-cards", "detail"] as const,
   detail: (id: string) => ["report-cards", "detail", id] as const,
+  attendanceValidity: (studentId: string, academicSessionId: string) =>
+    ["report-cards", "attendance-validity", studentId, academicSessionId] as const,
 }
 
 export const reportCardSchemeKeys = {

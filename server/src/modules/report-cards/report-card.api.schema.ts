@@ -36,5 +36,13 @@ export const listReportCardsSchema = z.object({
   status: z.enum(["DRAFT", "PENDING_ARCHIVE", "ISSUED", "SUPERSEDED", "VOID"]).optional(),
 })
 
+export const reportCardAttendanceValidityQuerySchema = z.object({
+  studentId: uuid,
+  academicSessionId: uuid,
+})
+
 export type GenerateReportCardInput = z.infer<typeof generateReportCardSchema>
 export type ListReportCardsInput = z.infer<typeof listReportCardsSchema>
+export type ReportCardAttendanceValidityQuery = z.infer<
+  typeof reportCardAttendanceValidityQuerySchema
+>

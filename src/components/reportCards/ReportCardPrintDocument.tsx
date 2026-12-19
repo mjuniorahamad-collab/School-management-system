@@ -36,8 +36,9 @@ import type {
  * separate workflow record (how each configured exam resolved) and are printed in
  * their own table; they never substitute for marks.
  *
- * Attendance, remarks, roll numbers, an overall grade and an issue date are absent
- * from the v2 contract, so they are deliberately not printed here.
+ * Attendance is printed when the frozen snapshot carries it (newer cards).
+ * Remarks, roll numbers, an overall grade and an issue date are not part of the
+ * contract and are deliberately not printed here.
  */
 export function ReportCardPrintDocument({ snapshot }: { snapshot: ReportCardSnapshotV2 }) {
   const studentName = [snapshot.student.firstName, snapshot.student.middleName, snapshot.student.lastName]
@@ -151,7 +152,7 @@ export function ReportCardPrintDocument({ snapshot }: { snapshot: ReportCardSnap
       title="Annual Report Card"
       subtitle={subtitle}
       meta={meta}
-      note="Printed from the frozen report-card snapshot (schema v2). Subject and exam names, marks and signatories are the historical values frozen at generation and are never read from live records. Attendance, remarks and an issue date are not part of the frozen contract and are therefore not shown."
+      note="Printed from the frozen report-card snapshot (schema v2). Subject and exam names, marks, attendance and signatories are the historical values frozen at generation and are never read from live records. Legacy snapshots without attendance omit it; remarks and an issue date are not part of the frozen contract and are therefore not shown."
     >
       <PrintSection title="Overall result">
         <PrintTotals
@@ -189,6 +190,32 @@ export function ReportCardPrintDocument({ snapshot }: { snapshot: ReportCardSnap
         marking status is shown instead (Absent, Not applicable or Pending); a missing mark is never
         shown as zero.
       </p>
+
+      {snapshot.attendance && (
+        <PrintSection title="Attendance">
+          <PrintTotals
+            variant="strip"
+            items={[
+              {
+                label: "Attendance percentage",
+                value: formatReportCardPercentage(snapshot.attendance.attendancePercentage),
+                emphasis: true,
+              },
+              { label: "Present days", value: formatReportCardCount(snapshot.attendance.presentDays) },
+              { label: "Late days", value: formatReportCardCount(snapshot.attendance.lateDays) },
+              { label: "Absent days", value: formatReportCardCount(snapshot.attendance.absentDays) },
+              {
+                label: "Verified instructional days",
+                value: `${snapshot.attendance.verifiedInstructionalDays} of ${snapshot.attendance.instructionalDays}`,
+              },
+            ]}
+          />
+          <p className="print-document-note mt-1">
+            Attendance is weighted over verified instructional dates: full day = 1.0, half day =
+            0.5; PRESENT and LATE earn full weight, ABSENT earns zero.
+          </p>
+        </PrintSection>
+      )}
 
       {snapshot.scheme.gradingBands.length > 0 && (
         <PrintSection title="Grading scale">

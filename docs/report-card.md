@@ -1,13 +1,13 @@
 # Annual Report Card
 
-Status: **specification; the Report Card document itself is not implemented.** A new
-annual, multi-exam instructional document. It is NOT a variant of the Result Sheet; the
-Result Sheet and its rounding, aggregate and completeness semantics are unchanged in V1.
+Status: **implemented in the current codebase.** A new annual, multi-exam
+instructional document. It is NOT a variant of the Result Sheet; the Result Sheet and
+its rounding, aggregate and completeness semantics are unchanged in V1.
 
-Its foundation dependencies (§16) are partly in place: the academic-calendar,
-enrollment-placement-history, and attendance-register models, migration, and backend
-services exist (see `docs/academic-calendar.md`). The Report Card models, generation,
-versioning, PDF archive, API routes, and frontend surfaces below are still proposals.
+The Report Card models, generation, versioning, snapshot, PDF archive, API routes,
+frontend surfaces, and the attendance validity engine/gate (see
+`docs/academic-calendar.md`) are implemented. This document remains the design
+contract; anything not backed by code remains a proposal.
 
 ## 1. Purpose and scope
 
@@ -246,12 +246,12 @@ Canonical `v2` payload (`schemaVersion: 2`):
 
 **Frozen vs. deferred.** The signatories are frozen at freeze time, from the tenant's
 validated configuration, and publication binds to exactly those frozen values (never
-live settings). **Attendance, remarks, and any issue/document date are deliberately
-absent from `v2`**: they are deferred until their policies are specified, and a card
-frozen before issuance must never claim an issue date. Missing remarks therefore cannot
-block publication. The original academic-only `v1` payload remains readable; a card
-frozen under `v1` (or with no snapshot) is never retro-fitted — it keeps its
-academic-only lifecycle, and only newly generated cards carry `v2`.
+live settings). New v2 snapshots also freeze the finalized **attendance summary**
+(`windowStart`, `windowEnd`, percentage, instructional/verified days, present/late/
+absent days, and weighted units) per `docs/academic-calendar.md` §9/§10. Legacy v1 and
+legacy v2 snapshots without attendance stay valid and are never retro-fitted.
+**Remarks and any issue/document date remain absent** from `v2`: a card frozen before
+issuance must never claim an issue date, and missing remarks do not block publication.
 
 **Unknown versions fail closed.** A snapshot whose `schemaVersion` is neither `1` nor
 `2` blocks publication rather than being interpreted optimistically.
@@ -374,7 +374,9 @@ because manual academic-result decisions are outside V1.
 `annualSubjectPassPercent` ·
 `overallPassMode` · `overallPassPercent` · `maxFailedSubjects` · `coreSubjectIds` ·
 scheme exam weights · aggregation policy · absence policy · publication mode.
-Attendance has **no publication threshold**; it is display-only.
+Attendance percentage has **no publication threshold**; it is displayed and frozen.
+Attendance data-quality blockers (`docs/academic-calendar.md` §10) prevent report-card
+generation until the data is corrected.
 
 Missing required configuration is documented as a **blocker**, never guessed.
 
@@ -408,5 +410,8 @@ promotion decisions, server-side PDF generation, advanced notification delivery.
 
 The Result Sheet and its rounding, aggregate and completeness semantics are unchanged.
 Existing attendance marking and summary behaviour are unchanged except where the
-calendar/register model is explicitly added. Manual academic results and promotion are
-outside V1.
+calendar/register model is explicitly added. Report-card generation requires a
+finalizable attendance summary: unconfirmed calendars, unverified registers, missing
+records under verified registers, and missing/overlapping/unconfirmed placement
+history block generation with an actionable blocker list. Attendance percentage itself
+never blocks publication. Manual academic results and promotion are outside V1.

@@ -7,6 +7,7 @@ import { uploadPdfMiddleware } from "../../middleware/upload.js"
 import {
   attachReportCardArchiveHandler,
   generateReportCardHandler,
+  getReportCardAttendanceValidityHandler,
   getReportCardHandler,
   issueReportCardHandler,
   listReportCardsHandler,
@@ -20,6 +21,12 @@ export const reportCardsRouter: Router = Router()
 reportCardsRouter.use(requireAuth)
 
 reportCardsRouter.get("/", requirePermission("report-cards:view"), listReportCardsHandler)
+// Static path must be registered before `/:id` so it is never parsed as a card id.
+reportCardsRouter.get(
+  "/attendance-validity",
+  requirePermission("report-cards:view"),
+  getReportCardAttendanceValidityHandler,
+)
 reportCardsRouter.post(
   "/generate",
   requirePermission("report-cards:generate"),

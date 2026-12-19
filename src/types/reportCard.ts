@@ -59,8 +59,9 @@ export type ReportCardArchiveMismatchReason = "REPORT_CARD" | "VERSION" | "SNAPS
 // v1 carries only what the engine computed (ids, policy, outcomes). v2 adds the
 // human-readable identity a report card is rendered from — school branding,
 // student name, session/class/section names, exam and subject names, per-mark
-// detail and the frozen signatories. Neither version includes attendance,
-// remarks or an issue/document date; consumers must not invent those.
+// detail and the frozen signatories. New v2 cards also freeze a finalized
+// attendance summary; legacy v2 snapshots may omit it. Remarks and an
+// issue/document date are not part of the contract; consumers must not invent those.
 
 export interface ReportCardSnapshotSchemeExam {
   examTypeId: string
@@ -189,6 +190,21 @@ export interface ReportCardSnapshotV2Subject extends ReportCardSnapshotV1Subject
   marks: ReportCardSnapshotV2SubjectMark[]
 }
 
+/** Frozen attendance summary on a finalized report card (docs/academic-calendar.md §9/§10). */
+export interface ReportCardSnapshotAttendance {
+  windowStart: string | null
+  windowEnd: string | null
+  attendancePercentage: string | null
+  attendancePercentageValue: number | null
+  instructionalDays: number
+  verifiedInstructionalDays: number
+  presentDays: number
+  lateDays: number
+  absentDays: number
+  totalWeightedUnits: number
+  earnedWeightedUnits: number
+}
+
 /**
  * Schema version 2: freezes the human-readable identity a report card is
  * rendered from, so a printed/archived document never reads mutable live rows.
@@ -210,6 +226,7 @@ export interface ReportCardSnapshotV2 {
   subjects: ReportCardSnapshotV2Subject[]
   overall: ReportCardSnapshotOverall
   signatories: ReportCardSignatory[]
+  attendance?: ReportCardSnapshotAttendance | null
 }
 
 export type ReportCardSnapshot = ReportCardSnapshotV1 | ReportCardSnapshotV2
@@ -330,6 +347,21 @@ export interface ReportCardListQuery {
   classId?: string
   sectionId?: string
   status?: ReportCardStatus
+}
+
+/** Attendance-validity preview / blocker payload returned by the API. */
+export interface AttendanceValidityBlocker {
+  code: string
+  message: string
+  date: string | null
+}
+
+export interface StudentAttendanceValidity extends ReportCardSnapshotAttendance {
+  studentId: string
+  academicSessionId: string
+  blocked: boolean
+  blockers: AttendanceValidityBlocker[]
+  warnings: string[]
 }
 
 /**

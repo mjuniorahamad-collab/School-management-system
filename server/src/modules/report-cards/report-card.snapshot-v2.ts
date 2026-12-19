@@ -14,9 +14,10 @@
 // Everything here is a pure projection: callers pass already-authorized values
 // (DECIMALs as canonical strings) and this module only assembles and orders them.
 // Mutable workflow / PDF-artifact metadata is never part of the payload, so it can
-// never affect the snapshot hash. Attendance, remarks and any issue/document date
-// are deliberately absent: they are deferred until their policies are specified,
-// and a PDF generated before issuance must never claim an issue date.
+// never affect the snapshot hash. Attendance is frozen when it is finalized
+// (docs/academic-calendar.md §9/§10); legacy snapshots without it stay valid.
+// Remarks and any issue/document date are deliberately absent: a PDF generated
+// before issuance must never claim an issue date.
 
 import {
   MAX_REPORT_CARD_SIGNATORIES,
@@ -123,6 +124,21 @@ export interface ReportCardSnapshotOverall {
   requiresReview: boolean
 }
 
+/** Frozen attendance summary (present only on finalized cards). */
+export interface ReportCardSnapshotAttendance {
+  windowStart: string | null
+  windowEnd: string | null
+  attendancePercentage: string | null
+  attendancePercentageValue: number | null
+  instructionalDays: number
+  verifiedInstructionalDays: number
+  presentDays: number
+  lateDays: number
+  absentDays: number
+  totalWeightedUnits: number
+  earnedWeightedUnits: number
+}
+
 export interface ReportCardSnapshotV2 {
   schemaVersion: ReportCardSnapshotVersion
   schoolId: string
@@ -140,6 +156,8 @@ export interface ReportCardSnapshotV2 {
   subjects: ReportCardSnapshotSubject[]
   overall: ReportCardSnapshotOverall
   signatories: ReportCardSignatory[]
+  /** Present when attendance was finalized; absent on legacy snapshots. */
+  attendance?: ReportCardSnapshotAttendance | null
 }
 
 export interface BuildSnapshotV2Input {
@@ -158,6 +176,7 @@ export interface BuildSnapshotV2Input {
   subjects: ReportCardSnapshotSubject[]
   overall: ReportCardSnapshotOverall
   signatories: ReportCardSignatory[]
+  attendance?: ReportCardSnapshotAttendance | null
 }
 
 // ── Pure builder ──────────────────────────────────────────────────────────────
@@ -258,6 +277,7 @@ export function buildSnapshotV2(input: BuildSnapshotV2Input): ReportCardSnapshot
       role: signatory.role,
       name: signatory.name,
     })),
+    ...(input.attendance ? { attendance: { ...input.attendance } } : {}),
   }
 }
 

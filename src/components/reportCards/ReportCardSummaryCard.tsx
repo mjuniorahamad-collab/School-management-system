@@ -40,6 +40,8 @@ export function ReportCardSummaryCard({
   const failedCount = overall?.failedCount ?? card.failedCount
   const resolvedSubjectCount = overall?.resolvedSubjectCount ?? card.resolvedSubjectCount
   const requiresReview = overall?.requiresReview ?? card.requiresReview
+  const attendance =
+    card.snapshot && card.snapshot.schemaVersion === 2 ? card.snapshot.attendance : null
 
   return (
     <Card>
@@ -78,6 +80,19 @@ export function ReportCardSummaryCard({
           </Field>
           <Field label="Issued">{card.issuedAt ? formatFullDate(card.issuedAt) : "—"}</Field>
           <Field label="Schema version">{card.snapshot?.schemaVersion ?? "—"}</Field>
+          {attendance && (
+            <>
+              <Field label="Attendance">
+                {formatReportCardPercentage(attendance.attendancePercentage)}
+              </Field>
+              <Field label="Present / late / absent">
+                {attendance.presentDays} / {attendance.lateDays} / {attendance.absentDays}
+              </Field>
+              <Field label="Verified instructional days">
+                {attendance.verifiedInstructionalDays} of {attendance.instructionalDays}
+              </Field>
+            </>
+          )}
         </dl>
 
         {card.reissueReason && (

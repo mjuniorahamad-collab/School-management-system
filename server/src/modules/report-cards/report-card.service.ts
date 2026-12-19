@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client"
 import { badRequestError, notFoundError, serviceUnavailableError } from "../../lib/ApiError.js"
 import { getPrisma } from "../../lib/database.js"
 import { lockReportCardStudentScopeForUpdate, lockStudentEnrollmentForUpdate } from "../../lib/db-locks.js"
+import { getStudentAttendanceValidity } from "../attendance/attendance-validity.service.js"
 import { readBranding, readReportCardSignatories, readRequireReportCardPdfArchive } from "../../lib/school-settings.js"
 import type { GenerateReportCardInput, ListReportCardsInput } from "./report-card.api.schema.js"
 import { computeAnnualReport } from "./report-card.aggregation.js"
@@ -132,6 +133,12 @@ function describeUnresolvedExams(
     })
     .join("; ")
   return `Report card generation requires every scheme exam to be resolved. Unresolved exams: ${details}`
+}
+
+function describeAttendanceBlockers(blockers: readonly { message: string }[]): string {
+  const shown = blockers.slice(0, 3).map((blocker) => blocker.message)
+  const extra = blockers.length > 3 ? ` (+${blockers.length - 3} more)` : ""
+  return `Report card generation is blocked by attendance data: ${shown.join("; ")}${extra}`
 }
 
 /**
@@ -300,6 +307,23 @@ async function generateInTransaction(
     sectionId,
   })
   if (!scheme) throw reportCardSchemeNotFoundError()
+
+  // Attendance is part of the report card's frozen record and its data-quality
+  // blockers (docs/academic-calendar.md §10) prevent finalization. Low
+  // attendance itself never blocks generation; only unconfirmed/overlapping/
+  // absent placement, unknown calendar dates, unverified registers or invalid/
+  // missing records under a verified register do.
+  const attendance = await getStudentAttendanceValidity(tx, {
+    schoolId,
+    studentId: input.studentId,
+    academicSessionId: input.academicSessionId,
+  })
+  if (attendance.blocked) {
+    throw reportCardGenerationBlockedError(describeAttendanceBlockers(attendance.blockers), {
+      blockers: attendance.blockers,
+      warnings: attendance.warnings,
+    })
+  }
 
   const examResults = await tx.examResult.findMany({
     where: {
@@ -578,6 +602,19 @@ async function generateInTransaction(
       requiresReview: computation.requiresReview,
     },
     signatories: signatoryParse.signatories,
+    attendance: {
+      windowStart: attendance.windowStart,
+      windowEnd: attendance.windowEnd,
+      attendancePercentage: attendance.attendancePercentage,
+      attendancePercentageValue: attendance.attendancePercentageValue,
+      instructionalDays: attendance.instructionalDays,
+      verifiedInstructionalDays: attendance.verifiedInstructionalDays,
+      presentDays: attendance.presentDays,
+      lateDays: attendance.lateDays,
+      absentDays: attendance.absentDays,
+      totalWeightedUnits: attendance.totalWeightedUnits,
+      earnedWeightedUnits: attendance.earnedWeightedUnits,
+    },
   })
   const snapshotHash = hashSnapshot(snapshot)
 
