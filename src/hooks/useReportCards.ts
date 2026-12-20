@@ -20,3 +20,12 @@ export function useAttendanceValidity(studentId: string, academicSessionId: stri
     enabled: Boolean(studentId && academicSessionId),
   })
 }
+
+/** Read-only setup readiness dashboard for one session (GET only). */
+export function useAttendanceReadiness(academicSessionId?: string) {
+  return useQuery({
+    queryKey: reportCardKeys.attendanceReadiness(academicSessionId),
+    queryFn: () => reportCardService.getAttendanceReadiness(academicSessionId),
+    enabled: Boolean(academicSessionId),
+  })
+}

@@ -7,6 +7,7 @@ import { uploadPdfMiddleware } from "../../middleware/upload.js"
 import {
   attachReportCardArchiveHandler,
   generateReportCardHandler,
+  getReportCardAttendanceReadinessHandler,
   getReportCardAttendanceValidityHandler,
   getReportCardHandler,
   issueReportCardHandler,
@@ -26,6 +27,12 @@ reportCardsRouter.get(
   "/attendance-validity",
   requirePermission("report-cards:view"),
   getReportCardAttendanceValidityHandler,
+)
+// Read-only setup tracker: aggregations only, no writes.
+reportCardsRouter.get(
+  "/attendance-readiness",
+  requirePermission("report-cards:view"),
+  getReportCardAttendanceReadinessHandler,
 )
 reportCardsRouter.post(
   "/generate",

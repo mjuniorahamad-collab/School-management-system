@@ -500,6 +500,31 @@ describe.skipIf(!TEST_DATABASE_URL)("Report-card foundation concurrency (integra
       expect(invalid.status).toBe(400)
     })
 
+    it("serves the read-only attendance readiness dashboard grouped by class/section", async () => {
+      const readiness = await adminAgent.get("/api/v1/report-cards/attendance-readiness").query({
+        academicSessionId: fixtures.sessionId,
+      })
+      expect(readiness.status).toBe(200)
+      expect(readiness.body.data).toMatchObject({
+        academicSessionId: fixtures.sessionId,
+        sessionEnd: "2026-04-02",
+        sessionEnded: true,
+      })
+      const group = readiness.body.data.groups.find(
+        (item: { classId: string; sectionId: string | null }) =>
+          item.classId === fixtures.classId && item.sectionId === fixtures.sectionId,
+      )
+      expect(group).toBeDefined()
+      expect(group.studentCount).toBeGreaterThanOrEqual(1)
+      expect(group.dates).toEqual([])
+      expect(group.placementPeriods.unconfirmed).toBe(0)
+
+      const invalid = await adminAgent.get("/api/v1/report-cards/attendance-readiness").query({
+        academicSessionId: "not-a-uuid",
+      })
+      expect(invalid.status).toBe(400)
+    })
+
     it("serializes concurrent generation for one scope: one new version, one conflict, clean lineage", async () => {
       const input = {
         studentId: studentA.id,

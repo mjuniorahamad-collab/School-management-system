@@ -1,4 +1,5 @@
 import { api } from "@/lib/apiClient"
+import type { AttendanceReadinessResult } from "@/types/attendanceReadiness"
 import type {
   GenerateReportCardInput,
   ReportCardArtifact,
@@ -48,6 +49,13 @@ export const reportCardService = {
   ): Promise<StudentAttendanceValidity> {
     const params = new URLSearchParams({ studentId, academicSessionId })
     return api.get<StudentAttendanceValidity>(`/report-cards/attendance-validity?${params.toString()}`)
+  },
+  /** Read-only setup tracker: class/section/date pending placements + registers. */
+  getAttendanceReadiness(academicSessionId?: string): Promise<AttendanceReadinessResult> {
+    const qs = academicSessionId
+      ? `?${new URLSearchParams({ academicSessionId }).toString()}`
+      : ""
+    return api.get<AttendanceReadinessResult>(`/report-cards/attendance-readiness${qs}`)
   },
   generate(input: GenerateReportCardInput): Promise<ReportCardDetail> {
     return api.post<ReportCardDetail>("/report-cards/generate", input)

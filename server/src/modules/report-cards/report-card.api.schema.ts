@@ -41,8 +41,15 @@ export const reportCardAttendanceValidityQuerySchema = z.object({
   academicSessionId: uuid,
 })
 
+export const reportCardAttendanceReadinessQuerySchema = z.object({
+  academicSessionId: uuid.optional(),
+})
+
 export type GenerateReportCardInput = z.infer<typeof generateReportCardSchema>
 export type ListReportCardsInput = z.infer<typeof listReportCardsSchema>
 export type ReportCardAttendanceValidityQuery = z.infer<
   typeof reportCardAttendanceValidityQuerySchema
+>
+export type ReportCardAttendanceReadinessQuery = z.infer<
+  typeof reportCardAttendanceReadinessQuerySchema
 >

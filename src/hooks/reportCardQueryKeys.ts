@@ -12,6 +12,8 @@ export const reportCardKeys = {
   detail: (id: string) => ["report-cards", "detail", id] as const,
   attendanceValidity: (studentId: string, academicSessionId: string) =>
     ["report-cards", "attendance-validity", studentId, academicSessionId] as const,
+  attendanceReadiness: (academicSessionId?: string) =>
+    ["report-cards", "attendance-readiness", academicSessionId ?? "active"] as const,
 }
 
 export const reportCardSchemeKeys = {
