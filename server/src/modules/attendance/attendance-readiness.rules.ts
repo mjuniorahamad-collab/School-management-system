@@ -57,15 +57,18 @@ interface MutableGroup {
   classSortOrder: number
   studentCount: number
   blockedStudents: number
+  blockedStudentsPastDue: Set<string>
+  blockedStudentsFuture: Set<string>
   placementPeriods: {
     total: number
     confirmed: number
     unconfirmed: number
     unconfirmedStudents: Set<string>
   }
-  placementStudents: Set<string>
-  registerStudents: Set<string>
-  otherStudents: Set<string>
+  byKind: Record<
+    BlockerKind,
+    { total: Set<string>; pastDue: Set<string>; future: Set<string> }
+  >
   dates: Map<
     string,
     {
@@ -117,15 +120,19 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
         classSortOrder: student.classSortOrder,
         studentCount: 0,
         blockedStudents: 0,
+        blockedStudentsPastDue: new Set(),
+        blockedStudentsFuture: new Set(),
         placementPeriods: {
           total: 0,
           confirmed: 0,
           unconfirmed: 0,
           unconfirmedStudents: new Set(),
         },
-        placementStudents: new Set(),
-        registerStudents: new Set(),
-        otherStudents: new Set(),
+        byKind: {
+          placement: { total: new Set(), pastDue: new Set(), future: new Set() },
+          register: { total: new Set(), pastDue: new Set(), future: new Set() },
+          other: { total: new Set(), pastDue: new Set(), future: new Set() },
+        },
         dates: new Map(),
       }
       groupMap.set(key, group)
@@ -158,9 +165,15 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
 
     for (const blocker of result.blockers) {
       const kind = classifyBlocker(blocker.code)
-      if (kind === "placement") group.placementStudents.add(student.studentId)
-      else if (kind === "register") group.registerStudents.add(student.studentId)
-      else group.otherStudents.add(student.studentId)
+      const isFuture = blocker.date !== null && blocker.date > input.asOfDate
+      group.byKind[kind].total.add(student.studentId)
+      if (isFuture) {
+        group.blockedStudentsFuture.add(student.studentId)
+        group.byKind[kind].future.add(student.studentId)
+      } else {
+        group.blockedStudentsPastDue.add(student.studentId)
+        group.byKind[kind].pastDue.add(student.studentId)
+      }
       if (blocker.date) addStudentDate(group, blocker.date, kind, student.studentId)
     }
   }
@@ -201,6 +214,8 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
       const placementDates = dates.filter((row) => row.unconfirmedPlacementStudents > 0)
       const registerDates = dates.filter((row) => row.pendingRegisterStudents > 0)
       const otherDates = dates.filter((row) => row.otherBlockerStudents > 0)
+      const registerPastDueDates = registerDates.filter((row) => row.date <= input.asOfDate)
+      const registerFutureDates = registerDates.filter((row) => row.date > input.asOfDate)
 
       return {
         classId: group.classId,
@@ -209,6 +224,10 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
         sectionName: group.sectionName,
         studentCount: group.studentCount,
         blockedStudents: group.blockedStudents,
+        blockedStudentsPastDue: group.blockedStudentsPastDue.size,
+        blockedStudentsFuture: group.blockedStudentsFuture.size,
+        pendingRegisterStudentsPastDue: group.byKind.register.pastDue.size,
+        pendingRegisterStudentsFuture: group.byKind.register.future.size,
         placementPeriods: {
           total: group.placementPeriods.total,
           confirmed: group.placementPeriods.confirmed,
@@ -216,9 +235,21 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
           unconfirmedStudents: group.placementPeriods.unconfirmedStudents.size,
         },
         blockedStudentsByKind: {
-          placement: group.placementStudents.size,
-          register: group.registerStudents.size,
-          other: group.otherStudents.size,
+          total: {
+            placement: group.byKind.placement.total.size,
+            register: group.byKind.register.total.size,
+            other: group.byKind.other.total.size,
+          },
+          pastDue: {
+            placement: group.byKind.placement.pastDue.size,
+            register: group.byKind.register.pastDue.size,
+            other: group.byKind.other.pastDue.size,
+          },
+          future: {
+            placement: group.byKind.placement.future.size,
+            register: group.byKind.register.future.size,
+            other: group.byKind.other.future.size,
+          },
         },
         pendingDates: {
           total: dates.length,
@@ -226,6 +257,8 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
           future: dates.filter((row) => row.date > input.asOfDate).length,
           placement: placementDates.length,
           register: registerDates.length,
+          registerPastDue: registerPastDueDates.length,
+          registerFuture: registerFutureDates.length,
           other: otherDates.length,
           first: dates[0]?.date ?? null,
           last: dates[dates.length - 1]?.date ?? null,
@@ -238,26 +271,38 @@ export function computeAttendanceReadiness(input: AttendanceReadinessInput): Att
   const totals = {
     activeStudents: 0,
     blockedStudents: 0,
+    blockedStudentsPastDue: 0,
+    blockedStudentsFuture: 0,
     totalPlacementPeriods: 0,
     confirmedPlacementPeriods: 0,
     unconfirmedPlacementPeriods: 0,
     unconfirmedPlacementStudents: 0,
     pendingRegisterStudents: 0,
+    pendingRegisterStudentsPastDue: 0,
+    pendingRegisterStudentsFuture: 0,
     pendingPlacementDates: 0,
     pendingRegisterDates: 0,
+    pendingRegisterDatesPastDue: 0,
+    pendingRegisterDatesFuture: 0,
     pendingPastDueDates: 0,
     pendingFutureDates: 0,
   }
   for (const group of groups) {
     totals.activeStudents += group.studentCount
     totals.blockedStudents += group.blockedStudents
+    totals.blockedStudentsPastDue += group.blockedStudentsPastDue
+    totals.blockedStudentsFuture += group.blockedStudentsFuture
     totals.totalPlacementPeriods += group.placementPeriods.total
     totals.confirmedPlacementPeriods += group.placementPeriods.confirmed
     totals.unconfirmedPlacementPeriods += group.placementPeriods.unconfirmed
-    totals.unconfirmedPlacementStudents += group.blockedStudentsByKind.placement
-    totals.pendingRegisterStudents += group.blockedStudentsByKind.register
+    totals.unconfirmedPlacementStudents += group.blockedStudentsByKind.total.placement
+    totals.pendingRegisterStudents += group.blockedStudentsByKind.total.register
+    totals.pendingRegisterStudentsPastDue += group.pendingRegisterStudentsPastDue
+    totals.pendingRegisterStudentsFuture += group.pendingRegisterStudentsFuture
     totals.pendingPlacementDates += group.pendingDates.placement
     totals.pendingRegisterDates += group.pendingDates.register
+    totals.pendingRegisterDatesPastDue += group.pendingDates.registerPastDue
+    totals.pendingRegisterDatesFuture += group.pendingDates.registerFuture
     totals.pendingPastDueDates += group.pendingDates.pastDue
     totals.pendingFutureDates += group.pendingDates.future
   }

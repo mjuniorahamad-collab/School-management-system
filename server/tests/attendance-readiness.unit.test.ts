@@ -95,13 +95,19 @@ describe("computeAttendanceReadiness", () => {
     expect(result.totals).toMatchObject({
       activeStudents: 2,
       blockedStudents: 1,
+      blockedStudentsPastDue: 1,
+      blockedStudentsFuture: 1,
       totalPlacementPeriods: 2,
       confirmedPlacementPeriods: 1,
       unconfirmedPlacementPeriods: 1,
       unconfirmedPlacementStudents: 1,
       pendingRegisterStudents: 1,
+      pendingRegisterStudentsPastDue: 1,
+      pendingRegisterStudentsFuture: 1,
       pendingPlacementDates: 3,
       pendingRegisterDates: 2,
+      pendingRegisterDatesPastDue: 1,
+      pendingRegisterDatesFuture: 1,
       pendingPastDueDates: 2,
       pendingFutureDates: 1,
     })
@@ -115,14 +121,24 @@ describe("computeAttendanceReadiness", () => {
       sectionName: "A",
       studentCount: 2,
       blockedStudents: 1,
+      blockedStudentsPastDue: 1,
+      blockedStudentsFuture: 1,
+      pendingRegisterStudentsPastDue: 1,
+      pendingRegisterStudentsFuture: 1,
       placementPeriods: { total: 2, confirmed: 1, unconfirmed: 1, unconfirmedStudents: 1 },
-      blockedStudentsByKind: { placement: 1, register: 1, other: 0 },
+      blockedStudentsByKind: {
+        total: { placement: 1, register: 1, other: 0 },
+        pastDue: { placement: 1, register: 1, other: 0 },
+        future: { placement: 1, register: 1, other: 0 },
+      },
       pendingDates: {
         total: 3,
         pastDue: 2,
         future: 1,
         placement: 3,
         register: 2,
+        registerPastDue: 1,
+        registerFuture: 1,
         other: 0,
         first: "2026-06-01",
         last: "2026-06-03",
@@ -171,13 +187,84 @@ describe("computeAttendanceReadiness", () => {
     expect(result.totals).toMatchObject({
       activeStudents: 1,
       blockedStudents: 0,
+      blockedStudentsPastDue: 0,
+      blockedStudentsFuture: 0,
+      pendingRegisterStudentsPastDue: 0,
+      pendingRegisterStudentsFuture: 0,
       pendingPlacementDates: 0,
       pendingRegisterDates: 0,
+      pendingRegisterDatesPastDue: 0,
+      pendingRegisterDatesFuture: 0,
       pendingPastDueDates: 0,
       pendingFutureDates: 0,
     })
     expect(result.groups[0].dates).toEqual([])
     expect(result.groups[0].months).toEqual([])
     expect(result.groups[0].pendingDates).toMatchObject({ total: 0, first: null, last: null })
+  })
+
+  it("splits up-to-today and future blocker counts for students and registers", () => {
+    const result = computeAttendanceReadiness(
+      baseInput({
+        students: [
+          {
+            studentId: "past-due-student",
+            classId: "class-1",
+            sectionId: "section-1",
+            className: "Grade 5",
+            sectionName: "A",
+            classSortOrder: 5,
+            admissionDate: "2026-06-01",
+            leftAt: "2026-06-02",
+            periods: [period()],
+            records: [record("2026-06-01", "enrollment-1")],
+          },
+          {
+            studentId: "future-student",
+            classId: "class-1",
+            sectionId: "section-1",
+            className: "Grade 5",
+            sectionName: "A",
+            classSortOrder: 5,
+            admissionDate: "2026-06-03",
+            leftAt: null,
+            periods: [
+              period({
+                id: "period-2",
+                enrollmentId: "enrollment-2",
+                effectiveFrom: "2026-06-03",
+                confirmedAt: null,
+              }),
+            ],
+            records: [],
+          },
+        ],
+      }),
+    )
+
+    expect(result.totals).toMatchObject({
+      activeStudents: 2,
+      blockedStudents: 2,
+      blockedStudentsPastDue: 1,
+      blockedStudentsFuture: 1,
+      pendingRegisterStudents: 2,
+      pendingRegisterStudentsPastDue: 1,
+      pendingRegisterStudentsFuture: 1,
+      pendingRegisterDatesPastDue: 1,
+      pendingRegisterDatesFuture: 1,
+      pendingPastDueDates: 1,
+      pendingFutureDates: 1,
+    })
+    expect(result.groups[0]).toMatchObject({
+      blockedStudentsPastDue: 1,
+      blockedStudentsFuture: 1,
+      pendingRegisterStudentsPastDue: 1,
+      pendingRegisterStudentsFuture: 1,
+      blockedStudentsByKind: {
+        total: { placement: 1, register: 2, other: 0 },
+        pastDue: { placement: 0, register: 1, other: 0 },
+        future: { placement: 1, register: 1, other: 0 },
+      },
+    })
   })
 })

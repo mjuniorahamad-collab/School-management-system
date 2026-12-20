@@ -125,22 +125,30 @@ function GroupSummaryCard({
           <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300">
             Ready
           </Badge>
+        ) : group.pendingDates.pastDue === 0 ? (
+          <Badge variant="outline">Clear up to today</Badge>
         ) : (
-          <Badge variant="destructive">{group.pendingDates.total} pending dates</Badge>
+          <Badge variant="destructive">{group.pendingDates.pastDue} pending up to today</Badge>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-muted-foreground">
         <div>
           Placements: <span className="font-medium text-foreground">{group.placementPeriods.confirmed}/{group.placementPeriods.total}</span>
         </div>
         <div>
-          Pending (up to today): <span className="font-medium text-foreground">{group.pendingDates.pastDue}</span>
+          Pending dates (up to today): <span className="font-medium text-foreground">{group.pendingDates.pastDue}</span>
         </div>
         <div>
-          Blocked students: <span className="font-medium text-foreground">{group.blockedStudents}</span>
+          Blocked students (up to today): <span className="font-medium text-foreground">{group.blockedStudentsPastDue}</span>
         </div>
         <div>
-          Future pending: <span className="font-medium text-foreground">{group.pendingDates.future}</span>
+          Future pending dates: <span className="font-medium text-foreground">{group.pendingDates.future}</span>
+        </div>
+        <div>
+          Pending register students (up to today): <span className="font-medium text-foreground">{group.pendingRegisterStudentsPastDue}</span>
+        </div>
+        <div>
+          Future pending register students: <span className="font-medium text-foreground">{group.pendingRegisterStudentsFuture}</span>
         </div>
       </div>
     </button>
@@ -236,9 +244,35 @@ export function AttendanceReadinessPage() {
         </CardContent>
       </Card>
 
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-sm">Legend</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 text-xs text-muted-foreground sm:grid-cols-2 xl:grid-cols-4">
+          <p>
+            <span className="font-medium text-foreground">Placement:</span> The class and section a
+            student is in for a date range. Unconfirmed means the school has not confirmed it yet.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Register:</span> The attendance sheet for
+            one class or section on one date. Pending means missing, open, submitted, or incomplete
+            records.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Blocker:</span> A pending item that stops
+            report-card generation for a student.
+          </p>
+          <p>
+            <span className="font-medium text-foreground">Up to today vs future:</span> Up to today
+            is backlog. Clear it first. Future dates are later school days. A student can be in both
+            counts.
+          </p>
+        </CardContent>
+      </Card>
+
       {isLoading && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((item) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((item) => (
             <Skeleton key={item} className="h-28 w-full" />
           ))}
         </div>
@@ -262,14 +296,36 @@ export function AttendanceReadinessPage() {
 
       {!isLoading && !error && data && (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Card size="sm">
               <CardHeader>
                 <CardDescription>Active students</CardDescription>
                 <CardTitle className="text-2xl">{data.totals.activeStudents}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {data.totals.blockedStudents} blocked by attendance data
+                Enrolled with an active placement in this session
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardHeader>
+                <CardDescription>Blocked students (up to today)</CardDescription>
+                <CardTitle className="text-2xl">{data.totals.blockedStudentsPastDue}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Future pending: {students(data.totals.blockedStudentsFuture)}
+              </CardContent>
+            </Card>
+            <Card size="sm">
+              <CardHeader>
+                <CardDescription>Students with pending registers (up to today)</CardDescription>
+                <CardTitle className="text-2xl">
+                  {data.totals.pendingRegisterStudentsPastDue}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Future pending: {students(data.totals.pendingRegisterStudentsFuture)} ·{" "}
+                {data.totals.pendingRegisterDatesPastDue} register date
+                {data.totals.pendingRegisterDatesPastDue === 1 ? "" : "s"} up to today
               </CardContent>
             </Card>
             <Card size="sm">
@@ -282,7 +338,7 @@ export function AttendanceReadinessPage() {
               <CardContent className="text-xs text-muted-foreground">
                 {data.totals.unconfirmedPlacementPeriods} unconfirmed period
                 {data.totals.unconfirmedPlacementPeriods === 1 ? "" : "s"} ·{" "}
-                {students(data.totals.unconfirmedPlacementStudents)}
+                {students(data.totals.unconfirmedPlacementStudents)} affected
               </CardContent>
             </Card>
             <Card size="sm">
@@ -291,16 +347,17 @@ export function AttendanceReadinessPage() {
                 <CardTitle className="text-2xl">{data.totals.pendingPastDueDates}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Class/section dates · {data.totals.pendingFutureDates} future dates also pending
+                Class/section dates · {data.totals.pendingFutureDates} future dates pending
               </CardContent>
             </Card>
             <Card size="sm">
               <CardHeader>
-                <CardDescription>Students with pending registers</CardDescription>
-                <CardTitle className="text-2xl">{data.totals.pendingRegisterStudents}</CardTitle>
+                <CardDescription>Future pending dates (after today)</CardDescription>
+                <CardTitle className="text-2xl">{data.totals.pendingFutureDates}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {data.totals.pendingRegisterDates} class/section dates need register action
+                Class/section dates · {students(data.totals.blockedStudentsFuture)} have future
+                blockers
               </CardContent>
             </Card>
           </div>
@@ -337,17 +394,18 @@ export function AttendanceReadinessPage() {
                       <div>
                         <CardTitle>{groupLabel(activeGroup)}</CardTitle>
                         <CardDescription>
-                          {students(activeGroup.studentCount)} · {activeGroup.blockedStudents} blocked ·{" "}
-                          {activeGroup.placementPeriods.unconfirmed} unconfirmed placement period
-                          {activeGroup.placementPeriods.unconfirmed === 1 ? "" : "s"}
+                          {students(activeGroup.studentCount)} · {activeGroup.blockedStudentsPastDue}{" "}
+                          blocked up to today · {students(activeGroup.blockedStudentsFuture)} future
+                          pending · {activeGroup.placementPeriods.unconfirmed} unconfirmed placement
+                          period{activeGroup.placementPeriods.unconfirmed === 1 ? "" : "s"}
                         </CardDescription>
                       </div>
                       <div className="flex flex-wrap gap-2">
-                        <Badge variant="outline">
-                          Pending dates: {activeGroup.pendingDates.total}
+                        <Badge variant={activeGroup.pendingDates.pastDue > 0 ? "destructive" : "outline"}>
+                          Pending up to today: {activeGroup.pendingDates.pastDue}
                         </Badge>
                         <Badge variant="outline">
-                          Past due: {activeGroup.pendingDates.pastDue}
+                          Future pending: {activeGroup.pendingDates.future}
                         </Badge>
                         {activeGroup.pendingDates.first && activeGroup.pendingDates.last && (
                           <Badge variant="outline">

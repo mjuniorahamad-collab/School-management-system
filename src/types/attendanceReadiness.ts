@@ -16,6 +16,18 @@ export interface AttendanceReadinessMonthSummary {
   otherDateCount: number
 }
 
+export interface AttendanceReadinessBlockerStudentCounts {
+  placement: number
+  register: number
+  other: number
+}
+
+export interface AttendanceReadinessBlockerStudentBreakdown {
+  total: AttendanceReadinessBlockerStudentCounts
+  pastDue: AttendanceReadinessBlockerStudentCounts
+  future: AttendanceReadinessBlockerStudentCounts
+}
+
 export interface AttendanceReadinessGroup {
   classId: string
   className: string
@@ -23,23 +35,25 @@ export interface AttendanceReadinessGroup {
   sectionName: string | null
   studentCount: number
   blockedStudents: number
+  blockedStudentsPastDue: number
+  blockedStudentsFuture: number
+  pendingRegisterStudentsPastDue: number
+  pendingRegisterStudentsFuture: number
   placementPeriods: {
     total: number
     confirmed: number
     unconfirmed: number
     unconfirmedStudents: number
   }
-  blockedStudentsByKind: {
-    placement: number
-    register: number
-    other: number
-  }
+  blockedStudentsByKind: AttendanceReadinessBlockerStudentBreakdown
   pendingDates: {
     total: number
     pastDue: number
     future: number
     placement: number
     register: number
+    registerPastDue: number
+    registerFuture: number
     other: number
     first: string | null
     last: string | null
@@ -58,13 +72,19 @@ export interface AttendanceReadinessResult {
   totals: {
     activeStudents: number
     blockedStudents: number
+    blockedStudentsPastDue: number
+    blockedStudentsFuture: number
     totalPlacementPeriods: number
     confirmedPlacementPeriods: number
     unconfirmedPlacementPeriods: number
     unconfirmedPlacementStudents: number
     pendingRegisterStudents: number
+    pendingRegisterStudentsPastDue: number
+    pendingRegisterStudentsFuture: number
     pendingPlacementDates: number
     pendingRegisterDates: number
+    pendingRegisterDatesPastDue: number
+    pendingRegisterDatesFuture: number
     pendingPastDueDates: number
     pendingFutureDates: number
   }
