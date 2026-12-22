@@ -43,6 +43,20 @@ function students(count: number): string {
   return `${count} student${count === 1 ? "" : "s"}`
 }
 
+function nextPendingGroup(
+  groups: AttendanceReadinessGroup[],
+  activeGroup: AttendanceReadinessGroup | null,
+): AttendanceReadinessGroup | null {
+  if (!activeGroup) return null
+  const activeIndex = groups.findIndex((group) => groupKey(group) === groupKey(activeGroup))
+  if (activeIndex === -1) return null
+  for (let step = 1; step < groups.length; step += 1) {
+    const candidate = groups[(activeIndex + step) % groups.length]!
+    if (candidate.pendingDates.registerPastDue > 0) return candidate
+  }
+  return null
+}
+
 function placementConfirmationsUrl(
   sessionId: string,
   group: Pick<AttendanceReadinessGroup, "classId" | "sectionId">,
@@ -447,6 +461,12 @@ export function AttendanceReadinessPage() {
   const groups = data?.groups ?? []
 
   const activeGroup = groups.find((group) => groupKey(group) === selectedGroupKey) ?? groups[0] ?? null
+  const nextGroup = nextPendingGroup(groups, activeGroup)
+  const activeGroupHasRegisterQueue = activeGroup
+    ? activeGroup.dates.some(
+        (row) => row.pendingRegisterStatus !== null && row.date <= (data?.asOfDate ?? ""),
+      )
+    : false
   const activeMonth =
     activeGroup?.months.find((month) => month.month === selectedMonth)?.month ??
     activeGroup?.months[0]?.month ??
@@ -709,6 +729,32 @@ export function AttendanceReadinessPage() {
                     asOfDate={data.asOfDate}
                     canViewRegisters={canViewAttendance}
                   />
+                  {!activeGroupHasRegisterQueue && (
+                    <Card id="next-pending-group">
+                      <CardContent className="flex flex-col gap-3 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-muted-foreground">
+                          No pending register dates up to today for {groupLabel(activeGroup)}.
+                        </p>
+                        {nextGroup ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setSelectedGroupKey(groupKey(nextGroup))
+                              setSelectedMonth("")
+                            }}
+                          >
+                            Next pending group: {groupLabel(nextGroup)}
+                          </Button>
+                        ) : (
+                          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300">
+                            All groups clear up to today
+                          </Badge>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
                   <Card>
                     <CardHeader>
                     <div className="flex flex-wrap items-start justify-between gap-3">
