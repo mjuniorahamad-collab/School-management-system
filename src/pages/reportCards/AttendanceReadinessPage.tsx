@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { Link, useLocation, useSearchParams } from "react-router-dom"
 import { RefreshCw, UserCheck } from "lucide-react"
 import { useAuth } from "@/auth/useAuth"
 import { PageContainer } from "@/components/layout/PageContainer"
@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAcademicSessions } from "@/hooks/useAcademicSessions"
 import { useAttendanceReadiness } from "@/hooks/useReportCards"
 import { formatCalendarDate } from "@/lib/format"
+import { buildReadinessReturnTo } from "@/lib/readinessReturn"
 import { cn } from "@/lib/utils"
 import type {
   AttendanceReadinessDateRow,
@@ -50,6 +51,7 @@ function placementConfirmationsUrl(
   const params = new URLSearchParams({ sessionId, classId: group.classId })
   if (group.sectionId) params.set("sectionId", group.sectionId)
   if (date) params.set("date", date)
+  params.set("returnTo", buildReadinessReturnTo({ sessionId, ...group }))
   return `/placement-confirmations?${params.toString()}`
 }
 
@@ -70,6 +72,7 @@ function attendanceRegistersUrl(
     params.set("dateTo", date)
   }
   if (status) params.set("status", status)
+  params.set("returnTo", buildReadinessReturnTo({ sessionId, ...group }))
   return `/academic-calendar?${params.toString()}`
 }
 
@@ -420,16 +423,23 @@ function GroupSummaryCard({
 
 export function AttendanceReadinessPage() {
   const { can } = useAuth()
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const requestedSessionId = searchParams.get("sessionId") ?? ""
+  const requestedClassId = searchParams.get("classId") ?? ""
+  const requestedSectionId = searchParams.get("sectionId") ?? ""
   const canManagePlacements = can("enrollment:history:manage")
   const canViewAttendance = can("attendance:view")
   const sessionsQuery = useAcademicSessions({})
   const sessions = sessionsQuery.data?.items ?? []
   const defaultSessionId =
     sessions.find((session) => session.status === "ACTIVE")?.id ?? sessions[0]?.id ?? ""
-  const [selectedSessionId, setSelectedSessionId] = useState("")
+  const [selectedSessionId, setSelectedSessionId] = useState(requestedSessionId)
   const sessionId = selectedSessionId || defaultSessionId
 
-  const [selectedGroupKey, setSelectedGroupKey] = useState("")
+  const [selectedGroupKey, setSelectedGroupKey] = useState(
+    requestedClassId ? `${requestedClassId}::${requestedSectionId || "__NONE__"}` : "",
+  )
   const [selectedMonth, setSelectedMonth] = useState("")
 
   const readinessQuery = useAttendanceReadiness(sessionId || undefined)
@@ -447,6 +457,11 @@ export function AttendanceReadinessPage() {
 
   const isLoading = sessionsQuery.isLoading || (Boolean(sessionId) && readinessQuery.isLoading)
   const error = sessionsQuery.error ?? readinessQuery.error
+
+  useEffect(() => {
+    if (location.hash !== "#register-action-queue" || isLoading || !activeGroup) return
+    document.getElementById("register-action-queue")?.scrollIntoView({ block: "start" })
+  }, [location.hash, isLoading, activeGroup])
 
   return (
     <PageContainer>
