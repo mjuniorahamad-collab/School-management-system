@@ -19,7 +19,15 @@ export interface EnrollmentPeriodDetail {
   updatedAt: string
 }
 
+export interface EnrollmentPeriodListRow extends EnrollmentPeriodDetail {
+  studentName: string
+  admissionNumber: string
+  className: string
+  sectionName: string | null
+  academicSessionName: string
+}
+
 export interface EnrollmentPeriodListResult {
-  items: EnrollmentPeriodDetail[]
+  items: EnrollmentPeriodListRow[]
   total: number
 }

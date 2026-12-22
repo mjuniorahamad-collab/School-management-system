@@ -1,5 +1,7 @@
 import { useState } from "react"
-import { RefreshCw } from "lucide-react"
+import { Link } from "react-router-dom"
+import { RefreshCw, UserCheck } from "lucide-react"
+import { useAuth } from "@/auth/useAuth"
 import { PageContainer } from "@/components/layout/PageContainer"
 import { PageHeader } from "@/components/layout/PageHeader"
 import { Badge } from "@/components/ui/badge"
@@ -156,6 +158,8 @@ function GroupSummaryCard({
 }
 
 export function AttendanceReadinessPage() {
+  const { can } = useAuth()
+  const canManagePlacements = can("enrollment:history:manage")
   const sessionsQuery = useAcademicSessions({})
   const sessions = sessionsQuery.data?.items ?? []
   const defaultSessionId =
@@ -189,6 +193,14 @@ export function AttendanceReadinessPage() {
         description="Read-only setup tracker for unconfirmed placements and pending attendance registers, by class, section and date."
         actions={
           <>
+            {canManagePlacements && (
+              <Button asChild variant="outline" size="sm">
+                <Link to="/placement-confirmations">
+                  <UserCheck aria-hidden="true" />
+                  Confirm placements
+                </Link>
+              </Button>
+            )}
             <Badge variant="outline">Read-only</Badge>
             <Button
               type="button"

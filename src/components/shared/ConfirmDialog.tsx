@@ -15,6 +15,7 @@ interface ConfirmDialogProps {
   description: string
   confirmLabel: string
   pendingLabel?: string
+  confirmVariant?: "destructive" | "default"
   isPending: boolean
   onConfirm: () => void
 }
@@ -26,6 +27,7 @@ export function ConfirmDialog({
   description,
   confirmLabel,
   pendingLabel = "Deleting…",
+  confirmVariant = "destructive",
   isPending,
   onConfirm,
 }: ConfirmDialogProps) {
@@ -47,7 +49,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             type="button"
-            variant="destructive"
+            variant={confirmVariant}
             onClick={onConfirm}
             disabled={isPending}
           >

@@ -16,7 +16,11 @@ import {
 } from "./enrollment-history.errors.js"
 import { assertPeriodRange, rangesOverlap } from "./enrollment-history.rules.js"
 import type { CorrectPeriodInput, ListPeriodsQuery } from "./enrollment-history.schema.js"
-import type { EnrollmentPeriodDetail, EnrollmentPeriodListResult } from "./enrollment-history.types.js"
+import type {
+  EnrollmentPeriodDetail,
+  EnrollmentPeriodListResult,
+  EnrollmentPeriodListRow,
+} from "./enrollment-history.types.js"
 
 type PrismaClient = NonNullable<Awaited<ReturnType<typeof getPrisma>>>
 type DbClient = PrismaClient | Prisma.TransactionClient
@@ -74,6 +78,19 @@ function toPeriodDetail(row: {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }
+}
+
+const LIST_PERIOD_INCLUDE = {
+  student: {
+    select: { firstName: true, middleName: true, lastName: true, admissionNumber: true },
+  },
+  class: { select: { name: true } },
+  section: { select: { name: true } },
+  academicSession: { select: { name: true } },
+} satisfies Prisma.StudentEnrollmentPeriodInclude
+
+function fullName(firstName: string, middleName: string | null, lastName: string | null): string {
+  return [firstName, middleName, lastName].filter(Boolean).join(" ")
 }
 
 /**
@@ -358,9 +375,21 @@ export async function listPeriods(
 
   const [total, rows] = await prisma.$transaction([
     prisma.studentEnrollmentPeriod.count({ where }),
-    prisma.studentEnrollmentPeriod.findMany({ where, orderBy: [{ effectiveFrom: "asc" }] }),
+    prisma.studentEnrollmentPeriod.findMany({
+      where,
+      orderBy: [{ effectiveFrom: "asc" }],
+      include: LIST_PERIOD_INCLUDE,
+    }),
   ])
-  return { items: rows.map(toPeriodDetail), total }
+  const items: EnrollmentPeriodListRow[] = rows.map((row) => ({
+    ...toPeriodDetail(row),
+    studentName: fullName(row.student.firstName, row.student.middleName, row.student.lastName),
+    admissionNumber: row.student.admissionNumber,
+    className: row.class.name,
+    sectionName: row.section?.name ?? null,
+    academicSessionName: row.academicSession.name,
+  }))
+  return { items, total }
 }
 
 /**

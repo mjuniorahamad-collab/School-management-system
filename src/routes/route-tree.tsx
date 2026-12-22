@@ -94,6 +94,11 @@ const AttendanceReadinessPage = lazy(() =>
     default: m.AttendanceReadinessPage,
   })),
 )
+const PlacementConfirmationsPage = lazy(() =>
+  import("@/pages/enrollmentHistory/PlacementConfirmationsPage").then((m) => ({
+    default: m.PlacementConfirmationsPage,
+  })),
+)
 const LibraryPage = lazy(() =>
   import("@/pages/library/LibraryPage").then((m) => ({ default: m.LibraryPage })),
 )
@@ -204,6 +209,7 @@ export const router = createBrowserRouter([
           { path: "/results", element: <ResultsPage /> },
           { path: "/report-cards", element: <ReportCardsPage /> },
           { path: "/attendance-readiness", element: <AttendanceReadinessPage /> },
+          { path: "/placement-confirmations", element: <PlacementConfirmationsPage /> },
           { path: "/report-cards/:id", element: <ReportCardDetailPage /> },
           { path: "/report-card-schemes", element: <ReportCardSchemesPage /> },
           { path: "/library", element: <LibraryPage /> },
