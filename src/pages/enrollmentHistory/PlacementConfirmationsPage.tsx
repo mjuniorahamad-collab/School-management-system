@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Check, RefreshCw } from "lucide-react"
 import { useAuth } from "@/auth/useAuth"
 import { PageContainer } from "@/components/layout/PageContainer"
@@ -24,6 +24,7 @@ import {
   useEnrollmentPeriods,
 } from "@/hooks/useEnrollmentHistory"
 import { formatCalendarDate } from "@/lib/format"
+import { readSafeReturnTo } from "@/lib/readinessReturn"
 import { cn } from "@/lib/utils"
 import type { EnrollmentPeriodListRow } from "@/types/enrollmentHistory"
 
@@ -78,10 +79,12 @@ export function PlacementConfirmationsPage() {
   const { can } = useAuth()
   const canManage = can("enrollment:history:manage")
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const requestedSessionId = searchParams.get("sessionId") ?? ""
   const classFilter = searchParams.get("classId") ?? ""
   const sectionFilter = searchParams.get("sectionId") ?? ""
   const dateFilter = searchParams.get("date") ?? ""
+  const returnTo = readSafeReturnTo(searchParams.get("returnTo"))
 
   const sessionsQuery = useAcademicSessions({})
   const sessions = sessionsQuery.data?.items ?? []
@@ -89,6 +92,8 @@ export function PlacementConfirmationsPage() {
     sessions.find((session) => session.status === "ACTIVE")?.id ?? sessions[0]?.id ?? ""
   const [selectedSessionId, setSelectedSessionId] = useState(requestedSessionId)
   const sessionId = selectedSessionId || defaultSessionId
+  const clearFilterParams = new URLSearchParams({ sessionId })
+  if (returnTo) clearFilterParams.set("returnTo", returnTo)
 
   const [confirming, setConfirming] = useState<EnrollmentPeriodListRow | null>(null)
   const [bulkOpen, setBulkOpen] = useState(false)
@@ -210,9 +215,7 @@ export function PlacementConfirmationsPage() {
               {dateFilter ? ` covering ${formatCalendarDate(dateFilter)}` : ""}.
             </span>
             <Button asChild variant="outline" size="sm">
-              <Link
-                to={`/placement-confirmations?${new URLSearchParams({ sessionId }).toString()}`}
-              >
+              <Link to={`/placement-confirmations?${clearFilterParams.toString()}`}>
                 Clear filters
               </Link>
             </Button>
@@ -417,6 +420,7 @@ export function PlacementConfirmationsPage() {
               onSuccess: () => {
                 setSelectedIds(new Set())
                 setBulkOpen(false)
+                if (returnTo) navigate(returnTo)
               },
             },
           )
@@ -441,7 +445,10 @@ export function PlacementConfirmationsPage() {
         onConfirm={() => {
           if (confirming) {
             confirmMutation.mutate(confirming.id, {
-              onSuccess: () => setConfirming(null),
+              onSuccess: () => {
+                setConfirming(null)
+                if (returnTo) navigate(returnTo)
+              },
             })
           }
         }}

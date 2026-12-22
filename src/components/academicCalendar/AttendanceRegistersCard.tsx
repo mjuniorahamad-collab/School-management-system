@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,7 @@ import {
   useVerifyAttendanceRegister,
 } from "@/hooks/useAcademicCalendar"
 import { formatCalendarDate } from "@/lib/format"
+import { readSafeReturnTo } from "@/lib/readinessReturn"
 import { studentsService } from "@/services/studentsService"
 import type {
   AttendanceRegisterDetail,
@@ -51,6 +52,8 @@ export function AttendanceRegistersCard({
   canUpdate: boolean
 }) {
   const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const returnTo = readSafeReturnTo(searchParams.get("returnTo"))
   const requestedClassId = searchParams.get("classId") ?? "all"
   const requestedSectionId = searchParams.get("sectionId") ?? "all"
   const requestedStatusParam = searchParams.get("status")
@@ -106,10 +109,14 @@ export function AttendanceRegistersCard({
   const confirmAction = () => {
     if (!pendingAction) return
     const { register, action } = pendingAction
+    const onSuccess = () => {
+      setPendingAction(null)
+      if (returnTo) navigate(returnTo)
+    }
     if (action === "submit") {
-      submitMutation.mutate(register.id, { onSuccess: () => setPendingAction(null) })
+      submitMutation.mutate(register.id, { onSuccess })
     } else {
-      verifyMutation.mutate(register.id, { onSuccess: () => setPendingAction(null) })
+      verifyMutation.mutate(register.id, { onSuccess })
     }
   }
 
@@ -296,6 +303,9 @@ export function AttendanceRegistersCard({
         defaultDate={
           dateFilter && dateFilter.from === dateFilter.to ? dateFilter.from : undefined
         }
+        onSuccess={() => {
+          if (returnTo) navigate(returnTo)
+        }}
       />
 
       <ConfirmDialog
