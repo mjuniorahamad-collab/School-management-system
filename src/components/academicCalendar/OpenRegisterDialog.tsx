@@ -25,6 +25,9 @@ interface OpenRegisterDialogProps {
   onOpenChange: (open: boolean) => void
   sessionId: string
   classes: ClassOption[]
+  defaultClassId?: string
+  defaultSectionId?: string
+  defaultDate?: string
 }
 
 export function OpenRegisterDialog({
@@ -32,11 +35,21 @@ export function OpenRegisterDialog({
   onOpenChange,
   sessionId,
   classes,
+  defaultClassId,
+  defaultSectionId,
+  defaultDate,
 }: OpenRegisterDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {open && (
-        <OpenRegisterForm sessionId={sessionId} classes={classes} onOpenChange={onOpenChange} />
+        <OpenRegisterForm
+          sessionId={sessionId}
+          classes={classes}
+          onOpenChange={onOpenChange}
+          defaultClassId={defaultClassId}
+          defaultSectionId={defaultSectionId}
+          defaultDate={defaultDate}
+        />
       )}
     </Dialog>
   )
@@ -46,14 +59,20 @@ function OpenRegisterForm({
   sessionId,
   classes,
   onOpenChange,
+  defaultClassId,
+  defaultSectionId,
+  defaultDate,
 }: {
   sessionId: string
   classes: ClassOption[]
   onOpenChange: (open: boolean) => void
+  defaultClassId?: string
+  defaultSectionId?: string
+  defaultDate?: string
 }) {
-  const [classId, setClassId] = useState("")
-  const [sectionId, setSectionId] = useState("all")
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [classId, setClassId] = useState(defaultClassId ?? "")
+  const [sectionId, setSectionId] = useState(defaultSectionId ?? "all")
+  const [date, setDate] = useState(defaultDate ?? new Date().toISOString().slice(0, 10))
   const openMutation = useOpenAttendanceRegister()
 
   const sections = classes.find((cls) => cls.id === classId)?.sections ?? []

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import { Check, RefreshCw } from "lucide-react"
 import { useAuth } from "@/auth/useAuth"
 import { PageContainer } from "@/components/layout/PageContainer"
@@ -38,19 +39,33 @@ function dateRangeLabel(row: Pick<EnrollmentPeriodListRow, "effectiveFrom" | "ef
 export function PlacementConfirmationsPage() {
   const { can } = useAuth()
   const canManage = can("enrollment:history:manage")
+  const [searchParams] = useSearchParams()
+  const requestedSessionId = searchParams.get("sessionId") ?? ""
+  const classFilter = searchParams.get("classId") ?? ""
+  const sectionFilter = searchParams.get("sectionId") ?? ""
+  const dateFilter = searchParams.get("date") ?? ""
 
   const sessionsQuery = useAcademicSessions({})
   const sessions = sessionsQuery.data?.items ?? []
   const defaultSessionId =
     sessions.find((session) => session.status === "ACTIVE")?.id ?? sessions[0]?.id ?? ""
-  const [selectedSessionId, setSelectedSessionId] = useState("")
+  const [selectedSessionId, setSelectedSessionId] = useState(requestedSessionId)
   const sessionId = selectedSessionId || defaultSessionId
 
   const [confirming, setConfirming] = useState<EnrollmentPeriodListRow | null>(null)
   const confirmMutation = useConfirmEnrollmentPeriod()
 
   const periodsQuery = useEnrollmentPeriods({ academicSessionId: sessionId }, canManage)
-  const unconfirmed = (periodsQuery.data?.items ?? []).filter((period) => period.confirmedAt === null)
+  const hasFilters = Boolean(classFilter || sectionFilter || dateFilter)
+  const unconfirmed = (periodsQuery.data?.items ?? []).filter(
+    (period) =>
+      period.confirmedAt === null &&
+      (!classFilter || period.classId === classFilter) &&
+      (!sectionFilter || period.sectionId === sectionFilter) &&
+      (!dateFilter ||
+        (period.effectiveFrom <= dateFilter &&
+          (period.effectiveTo === null || dateFilter < period.effectiveTo))),
+  )
 
   const isLoading = sessionsQuery.isLoading || (Boolean(sessionId) && periodsQuery.isLoading)
   const error = sessionsQuery.error ?? periodsQuery.error
@@ -117,6 +132,24 @@ export function PlacementConfirmationsPage() {
         </CardContent>
       </Card>
 
+      {hasFilters && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+            <span>
+              Showing filtered placement periods
+              {dateFilter ? ` covering ${formatCalendarDate(dateFilter)}` : ""}.
+            </span>
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to={`/placement-confirmations?${new URLSearchParams({ sessionId }).toString()}`}
+              >
+                Clear filters
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
       {error && (
         <Card>
           <CardContent className="flex flex-col items-center gap-3 py-6 text-center text-sm text-destructive">
@@ -158,16 +191,22 @@ export function PlacementConfirmationsPage() {
               <Badge variant={unconfirmed.length > 0 ? "secondary" : "default"}>
                 {unconfirmed.length > 0
                   ? `${unconfirmed.length} pending`
-                  : "All confirmed"}
+                  : hasFilters
+                    ? "No matches"
+                    : "All confirmed"}
               </Badge>
             </div>
           </CardHeader>
           <CardContent>
             {unconfirmed.length === 0 ? (
               <div className="flex flex-col items-center gap-1 rounded-lg border border-dashed py-10 text-center">
-                <p className="text-sm font-medium text-foreground">No unconfirmed placement periods</p>
+                <p className="text-sm font-medium text-foreground">
+                  {hasFilters ? "No matching placement periods" : "No unconfirmed placement periods"}
+                </p>
                 <p className="text-sm text-muted-foreground">
-                  Every placement period in this session is confirmed.
+                  {hasFilters
+                    ? "No unconfirmed placement period matches these filters."
+                    : "Every placement period in this session is confirmed."}
                 </p>
               </div>
             ) : (

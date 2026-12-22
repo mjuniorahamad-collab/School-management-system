@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { PageContainer } from "@/components/layout/PageContainer"
@@ -28,11 +29,18 @@ type AttendanceTab = "marking" | "summary" | "records"
 
 export function AttendancePage() {
   const { can } = useAuth()
-  const [academicSessionId, setAcademicSessionId] = useState("")
-  const [classId, setClassId] = useState("")
-  const [sectionId, setSectionId] = useState("")
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [tab, setTab] = useState<AttendanceTab>("marking")
+  const [searchParams] = useSearchParams()
+  const [academicSessionId, setAcademicSessionId] = useState(
+    () => searchParams.get("sessionId") ?? "",
+  )
+  const [classId, setClassId] = useState(() => searchParams.get("classId") ?? "")
+  const [sectionId, setSectionId] = useState(() => searchParams.get("sectionId") ?? "")
+  const [date, setDate] = useState(
+    () => searchParams.get("date") ?? new Date().toISOString().slice(0, 10),
+  )
+  const [tab, setTab] = useState<AttendanceTab>(() =>
+    searchParams.get("tab") === "records" ? "records" : "marking",
+  )
 
   const [rows, setRows] = useState<MarkingStudentRow[]>([])
   const [editing, setEditing] = useState<AttendanceRecordListItem | null>(null)

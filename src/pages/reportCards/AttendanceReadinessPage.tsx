@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils"
 import type {
   AttendanceReadinessDateRow,
   AttendanceReadinessGroup,
+  AttendanceReadinessRegisterActionStatus,
 } from "@/types/attendanceReadiness"
 
 function groupKey(group: Pick<AttendanceReadinessGroup, "classId" | "sectionId">): string {
@@ -41,12 +42,250 @@ function students(count: number): string {
   return `${count} student${count === 1 ? "" : "s"}`
 }
 
+function placementConfirmationsUrl(
+  sessionId: string,
+  group: Pick<AttendanceReadinessGroup, "classId" | "sectionId">,
+  date?: string,
+): string {
+  const params = new URLSearchParams({ sessionId, classId: group.classId })
+  if (group.sectionId) params.set("sectionId", group.sectionId)
+  if (date) params.set("date", date)
+  return `/placement-confirmations?${params.toString()}`
+}
+
+function attendanceRegistersUrl(
+  sessionId: string,
+  group: Pick<AttendanceReadinessGroup, "classId" | "sectionId">,
+  date?: string,
+  status?: "OPEN" | "SUBMITTED",
+): string {
+  const params = new URLSearchParams({
+    sessionId,
+    tab: "registers",
+    classId: group.classId,
+  })
+  if (group.sectionId) params.set("sectionId", group.sectionId)
+  if (date) {
+    params.set("dateFrom", date)
+    params.set("dateTo", date)
+  }
+  if (status) params.set("status", status)
+  return `/academic-calendar?${params.toString()}`
+}
+
+function attendanceReviewUrl(
+  sessionId: string,
+  group: Pick<AttendanceReadinessGroup, "classId" | "sectionId">,
+  date: string,
+): string {
+  const params = new URLSearchParams({
+    sessionId,
+    tab: "records",
+    classId: group.classId,
+    date,
+  })
+  if (group.sectionId) params.set("sectionId", group.sectionId)
+  return `/attendance?${params.toString()}`
+}
+
+function registerActionUrl(
+  sessionId: string,
+  group: Pick<AttendanceReadinessGroup, "classId" | "sectionId">,
+  row: AttendanceReadinessDateRow,
+): string {
+  if (row.pendingRegisterStatus === "RECORD_ISSUE") {
+    return attendanceReviewUrl(sessionId, group, row.date)
+  }
+  return attendanceRegistersUrl(
+    sessionId,
+    group,
+    row.date,
+    row.pendingRegisterStatus === "OPEN" || row.pendingRegisterStatus === "SUBMITTED"
+      ? row.pendingRegisterStatus
+      : undefined,
+  )
+}
+
+const REGISTER_ACTION_ORDER: AttendanceReadinessRegisterActionStatus[] = [
+  "MISSING",
+  "OPEN",
+  "SUBMITTED",
+  "RECORD_ISSUE",
+]
+
+const REGISTER_ACTION_META: Record<
+  AttendanceReadinessRegisterActionStatus,
+  { label: string; action: string; className: string }
+> = {
+  MISSING: {
+    label: "Missing",
+    action: "Open register",
+    className: "bg-red-100 text-red-800 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300",
+  },
+  OPEN: {
+    label: "Open",
+    action: "Submit register",
+    className: "bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300",
+  },
+  SUBMITTED: {
+    label: "Submitted",
+    action: "Verify register",
+    className: "bg-sky-100 text-sky-800 hover:bg-sky-100 dark:bg-sky-500/15 dark:text-sky-300",
+  },
+  RECORD_ISSUE: {
+    label: "Record issue",
+    action: "Review records",
+    className: "bg-muted text-muted-foreground hover:bg-muted",
+  },
+}
+
+function RegisterActionQueue({
+  group,
+  sessionId,
+  asOfDate,
+  canViewRegisters,
+}: {
+  group: AttendanceReadinessGroup
+  sessionId: string
+  asOfDate: string
+  canViewRegisters: boolean
+}) {
+  const [selectedStatus, setSelectedStatus] = useState<AttendanceReadinessRegisterActionStatus | null>(
+    null,
+  )
+  const [visibleCount, setVisibleCount] = useState(10)
+
+  const pastDueRows = group.dates.filter(
+    (row) => row.pendingRegisterStatus !== null && row.date <= asOfDate,
+  )
+  if (pastDueRows.length === 0) return null
+
+  const counts = REGISTER_ACTION_ORDER.reduce(
+    (acc, status) => {
+      acc[status] = pastDueRows.filter((row) => row.pendingRegisterStatus === status).length
+      return acc
+    },
+    {} as Record<AttendanceReadinessRegisterActionStatus, number>,
+  )
+  const effectiveStatus =
+    selectedStatus ?? REGISTER_ACTION_ORDER.find((status) => counts[status] > 0) ?? "MISSING"
+  const rows = pastDueRows.filter((row) => row.pendingRegisterStatus === effectiveStatus)
+
+  return (
+    <Card id="register-action-queue">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <CardTitle>Register action queue</CardTitle>
+            <CardDescription>
+              Pending registers up to today for {groupLabel(group)}, oldest first. Open the
+              filtered register list to take the next action.
+            </CardDescription>
+          </div>
+          <Badge variant="secondary">{pastDueRows.length} dates</Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Register status">
+          {REGISTER_ACTION_ORDER.map((status) => {
+            const active = effectiveStatus === status
+            return (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={active}
+                disabled={counts[status] === 0}
+                onClick={() => {
+                  setSelectedStatus(status)
+                  setVisibleCount(10)
+                }}
+                className={cn(
+                  "inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50",
+                  active
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                {REGISTER_ACTION_META[status].label}
+                <span className="tabular-nums">{counts[status]}</span>
+              </button>
+            )
+          })}
+        </div>
+
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No pending register dates with this status up to today.
+          </p>
+        ) : (
+          <>
+            <ul className="divide-y">
+              {rows.slice(0, visibleCount).map((row) => {
+                const status = row.pendingRegisterStatus!
+                const meta = REGISTER_ACTION_META[status]
+                return (
+                  <li
+                    key={row.date}
+                    className="flex flex-col gap-2 py-3 first:pt-0 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium tabular-nums">
+                          {formatCalendarDate(row.date)}
+                        </span>
+                        <Badge variant="secondary" className={meta.className}>
+                          {meta.label}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {students(row.pendingRegisterStudents)} pending
+                        {row.unconfirmedPlacementStudents > 0
+                          ? ` · placement unconfirmed for ${students(row.unconfirmedPlacementStudents)}`
+                          : ""}
+                      </p>
+                    </div>
+                    {canViewRegisters && (
+                      <Button asChild variant="outline" size="sm">
+                        <Link to={registerActionUrl(sessionId, group, row)}>{meta.action}</Link>
+                      </Button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            {rows.length > visibleCount && (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setVisibleCount((count) => count + 10)}
+                >
+                  Show next 10
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 function DateRow({
   row,
   asOfDate,
+  group,
+  sessionId,
+  canManagePlacements,
+  canViewRegisters,
 }: {
   row: AttendanceReadinessDateRow
   asOfDate: string
+  group: AttendanceReadinessGroup
+  sessionId: string
+  canManagePlacements: boolean
+  canViewRegisters: boolean
 }) {
   const isFuture = row.date > asOfDate
   return (
@@ -61,16 +300,38 @@ function DateRow({
       </td>
       <td className="py-2 pr-3">
         {row.unconfirmedPlacementStudents > 0 ? (
-          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300">
-            {students(row.unconfirmedPlacementStudents)}
-          </Badge>
+          canManagePlacements ? (
+            <Badge asChild className="bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300">
+              <Link
+                to={placementConfirmationsUrl(sessionId, group, row.date)}
+                aria-label={`Confirm placements for ${formatCalendarDate(row.date)}`}
+              >
+                {students(row.unconfirmedPlacementStudents)}
+              </Link>
+            </Badge>
+          ) : (
+            <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-300">
+              {students(row.unconfirmedPlacementStudents)}
+            </Badge>
+          )
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
       </td>
       <td className="py-2 pr-3">
         {row.pendingRegisterStudents > 0 ? (
-          <Badge variant="destructive">{students(row.pendingRegisterStudents)}</Badge>
+          canViewRegisters ? (
+            <Badge asChild variant="destructive">
+              <Link
+                to={registerActionUrl(sessionId, group, row)}
+                aria-label={`Open registers for ${formatCalendarDate(row.date)}`}
+              >
+                {students(row.pendingRegisterStudents)}
+              </Link>
+            </Badge>
+          ) : (
+            <Badge variant="destructive">{students(row.pendingRegisterStudents)}</Badge>
+          )
         ) : (
           <span className="text-muted-foreground">—</span>
         )}
@@ -160,6 +421,7 @@ function GroupSummaryCard({
 export function AttendanceReadinessPage() {
   const { can } = useAuth()
   const canManagePlacements = can("enrollment:history:manage")
+  const canViewAttendance = can("attendance:view")
   const sessionsQuery = useAcademicSessions({})
   const sessions = sessionsQuery.data?.items ?? []
   const defaultSessionId =
@@ -267,8 +529,8 @@ export function AttendanceReadinessPage() {
           </p>
           <p>
             <span className="font-medium text-foreground">Register:</span> The attendance sheet for
-            one class or section on one date. Pending means missing, open, submitted, or incomplete
-            records.
+            one class or section on one date. Pending means missing, open, submitted, or record
+            issue. The action queue shows the next step.
           </p>
           <p>
             <span className="font-medium text-foreground">Blocker:</span> A pending item that stops
@@ -335,9 +597,21 @@ export function AttendanceReadinessPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                Future pending: {students(data.totals.pendingRegisterStudentsFuture)} ·{" "}
-                {data.totals.pendingRegisterDatesPastDue} register date
-                {data.totals.pendingRegisterDatesPastDue === 1 ? "" : "s"} up to today
+                <p>
+                  Future pending: {students(data.totals.pendingRegisterStudentsFuture)} ·{" "}
+                  {data.totals.pendingRegisterDatesPastDue} register date
+                  {data.totals.pendingRegisterDatesPastDue === 1 ? "" : "s"} up to today
+                </p>
+                {canViewAttendance && data.totals.pendingRegisterDatesPastDue > 0 && (
+                  <p className="mt-2">
+                    <Link
+                      className="font-medium text-primary underline underline-offset-2"
+                      to={`/academic-calendar?${new URLSearchParams({ sessionId: data.academicSessionId, tab: "registers" }).toString()}`}
+                    >
+                      Open registers
+                    </Link>
+                  </p>
+                )}
               </CardContent>
             </Card>
             <Card size="sm">
@@ -348,9 +622,21 @@ export function AttendanceReadinessPage() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {data.totals.unconfirmedPlacementPeriods} unconfirmed period
-                {data.totals.unconfirmedPlacementPeriods === 1 ? "" : "s"} ·{" "}
-                {students(data.totals.unconfirmedPlacementStudents)} affected
+                <p>
+                  {data.totals.unconfirmedPlacementPeriods} unconfirmed period
+                  {data.totals.unconfirmedPlacementPeriods === 1 ? "" : "s"} ·{" "}
+                  {students(data.totals.unconfirmedPlacementStudents)} affected
+                </p>
+                {canManagePlacements && data.totals.unconfirmedPlacementPeriods > 0 && (
+                  <p className="mt-2">
+                    <Link
+                      className="font-medium text-primary underline underline-offset-2"
+                      to={`/placement-confirmations?${new URLSearchParams({ sessionId: data.academicSessionId }).toString()}`}
+                    >
+                      Review placements
+                    </Link>
+                  </p>
+                )}
               </CardContent>
             </Card>
             <Card size="sm">
@@ -400,8 +686,16 @@ export function AttendanceReadinessPage() {
               </div>
 
               {activeGroup && (
-                <Card>
-                  <CardHeader>
+                <>
+                  <RegisterActionQueue
+                    key={`${groupKey(activeGroup)}-queue`}
+                    group={activeGroup}
+                    sessionId={data.academicSessionId}
+                    asOfDate={data.asOfDate}
+                    canViewRegisters={canViewAttendance}
+                  />
+                  <Card>
+                    <CardHeader>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <CardTitle>{groupLabel(activeGroup)}</CardTitle>
@@ -424,6 +718,13 @@ export function AttendanceReadinessPage() {
                             {formatCalendarDate(activeGroup.pendingDates.first)} →{" "}
                             {formatCalendarDate(activeGroup.pendingDates.last)}
                           </Badge>
+                        )}
+                        {canManagePlacements && activeGroup.placementPeriods.unconfirmed > 0 && (
+                          <Button asChild variant="outline" size="sm">
+                            <Link to={placementConfirmationsUrl(data.academicSessionId, activeGroup)}>
+                              Confirm placements
+                            </Link>
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -465,15 +766,24 @@ export function AttendanceReadinessPage() {
                             </thead>
                             <tbody>
                               {monthRows.map((row) => (
-                                <DateRow key={row.date} row={row} asOfDate={data.asOfDate} />
+                                <DateRow
+                                  key={row.date}
+                                  row={row}
+                                  asOfDate={data.asOfDate}
+                                  group={activeGroup}
+                                  sessionId={data.academicSessionId}
+                                  canManagePlacements={canManagePlacements}
+                                  canViewRegisters={canViewAttendance}
+                                />
                               ))}
                             </tbody>
                           </table>
                         </div>
                       </>
                     )}
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                </>
               )}
             </>
           )}

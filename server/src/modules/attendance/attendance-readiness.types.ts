@@ -4,11 +4,18 @@
 // Dates are canonical `YYYY-MM-DD` strings in UTC. Counts are students (not
 // records), except placement period totals which count period rows.
 
+export type AttendanceReadinessRegisterActionStatus =
+  | "MISSING"
+  | "OPEN"
+  | "SUBMITTED"
+  | "RECORD_ISSUE"
+
 export interface AttendanceReadinessDateRow {
   date: string
   unconfirmedPlacementStudents: number
   pendingRegisterStudents: number
   otherBlockerStudents: number
+  pendingRegisterStatus: AttendanceReadinessRegisterActionStatus | null
 }
 
 export interface AttendanceReadinessMonthSummary {

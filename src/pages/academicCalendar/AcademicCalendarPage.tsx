@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { useAuth } from "@/auth/useAuth"
 import { PageContainer } from "@/components/layout/PageContainer"
@@ -28,6 +29,8 @@ import type { CalendarDayDetail } from "@/types/academicCalendar"
 
 export function AcademicCalendarPage() {
   const { can } = useAuth()
+  const [searchParams] = useSearchParams()
+  const requestedSessionId = searchParams.get("sessionId") ?? ""
   const canManageCalendar = can("calendar:manage")
   const canViewAttendance = can("attendance:view")
   const canUpdateAttendance = can("attendance:update")
@@ -39,15 +42,19 @@ export function AcademicCalendarPage() {
   const sessions = sessionsData?.items ?? []
 
   const [sessionId, setSessionId] = useState("")
+  const [tab, setTab] = useState(
+    searchParams.get("tab") === "registers" && canViewAttendance ? "registers" : "calendar",
+  )
   const [dayDialogOpen, setDayDialogOpen] = useState(false)
   const [editingDay, setEditingDay] = useState<CalendarDayDetail | null>(null)
   const [deletingDay, setDeletingDay] = useState<CalendarDayDetail | null>(null)
 
   useEffect(() => {
     if (sessionId || sessions.length === 0) return
+    const requested = sessions.find((session) => session.id === requestedSessionId)
     const active = sessions.find((session) => session.status === "ACTIVE")
-    setSessionId(active?.id ?? sessions[0].id)
-  }, [sessionId, sessions])
+    setSessionId(requested?.id ?? active?.id ?? sessions[0].id)
+  }, [sessionId, sessions, requestedSessionId])
 
   const calendarQuery = useAcademicCalendar(sessionId)
   const daysQuery = useCalendarDays(sessionId)
@@ -105,7 +112,7 @@ export function AcademicCalendarPage() {
       )}
 
       {sessionId && (
-        <Tabs defaultValue="calendar">
+        <Tabs value={tab} onValueChange={setTab}>
           <TabsList>
             <TabsTrigger value="calendar">Calendar</TabsTrigger>
             {canViewAttendance && <TabsTrigger value="registers">Attendance validity</TabsTrigger>}

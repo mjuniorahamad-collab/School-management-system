@@ -25,8 +25,11 @@ function period(overrides: Partial<AttendancePlacementPeriodInput> = {}): Attend
   }
 }
 
-function register(date: string): AttendanceRegisterInput {
-  return { id: `reg-${date}`, classId: "class-1", sectionId: "section-1", date, status: "VERIFIED" }
+function register(
+  date: string,
+  status: AttendanceRegisterInput["status"] = "VERIFIED",
+): AttendanceRegisterInput {
+  return { id: `reg-${date}`, classId: "class-1", sectionId: "section-1", date, status }
 }
 
 function record(date: string, enrollmentId: string, status: AttendanceRecordInput["status"] = "PRESENT"): AttendanceRecordInput {
@@ -154,9 +157,27 @@ describe("computeAttendanceReadiness", () => {
       },
     ])
     expect(group.dates).toEqual([
-      { date: "2026-06-01", unconfirmedPlacementStudents: 1, pendingRegisterStudents: 0, otherBlockerStudents: 0 },
-      { date: "2026-06-02", unconfirmedPlacementStudents: 1, pendingRegisterStudents: 1, otherBlockerStudents: 0 },
-      { date: "2026-06-03", unconfirmedPlacementStudents: 1, pendingRegisterStudents: 1, otherBlockerStudents: 0 },
+      {
+        date: "2026-06-01",
+        unconfirmedPlacementStudents: 1,
+        pendingRegisterStudents: 0,
+        otherBlockerStudents: 0,
+        pendingRegisterStatus: null,
+      },
+      {
+        date: "2026-06-02",
+        unconfirmedPlacementStudents: 1,
+        pendingRegisterStudents: 1,
+        otherBlockerStudents: 0,
+        pendingRegisterStatus: "RECORD_ISSUE",
+      },
+      {
+        date: "2026-06-03",
+        unconfirmedPlacementStudents: 1,
+        pendingRegisterStudents: 1,
+        otherBlockerStudents: 0,
+        pendingRegisterStatus: "RECORD_ISSUE",
+      },
     ])
   })
 
@@ -266,5 +287,48 @@ describe("computeAttendanceReadiness", () => {
         future: { placement: 1, register: 1, other: 0 },
       },
     })
+  })
+
+  it("labels pending register dates with an action status", () => {
+    const result = computeAttendanceReadiness(
+      baseInput({
+        sessionEnd: "2026-06-04",
+        asOfDate: "2026-06-04",
+        registers: [
+          register("2026-06-02", "OPEN"),
+          register("2026-06-03", "SUBMITTED"),
+          register("2026-06-04", "VERIFIED"),
+        ],
+        students: [
+          {
+            studentId: "student-a",
+            classId: "class-1",
+            sectionId: "section-1",
+            className: "Grade 5",
+            sectionName: "A",
+            classSortOrder: 5,
+            admissionDate: "2026-06-01",
+            leftAt: null,
+            periods: [period()],
+            records: [
+              record("2026-06-01", "enrollment-1"),
+              record("2026-06-02", "enrollment-1"),
+              record("2026-06-03", "enrollment-1"),
+            ],
+          },
+        ],
+      }),
+    )
+
+    const statusByDate = Object.fromEntries(
+      result.groups[0].dates.map((row) => [row.date, row.pendingRegisterStatus]),
+    )
+    expect(statusByDate).toEqual({
+      "2026-06-01": "MISSING",
+      "2026-06-02": "OPEN",
+      "2026-06-03": "SUBMITTED",
+      "2026-06-04": "RECORD_ISSUE",
+    })
+    expect(result.totals.pendingRegisterDates).toBe(4)
   })
 })

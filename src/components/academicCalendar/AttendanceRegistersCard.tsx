@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,7 @@ import {
   useSubmitAttendanceRegister,
   useVerifyAttendanceRegister,
 } from "@/hooks/useAcademicCalendar"
-import { formatFullDate } from "@/lib/format"
+import { formatCalendarDate } from "@/lib/format"
 import { studentsService } from "@/services/studentsService"
 import type {
   AttendanceRegisterDetail,
@@ -49,9 +50,25 @@ export function AttendanceRegistersCard({
   sessionId: string
   canUpdate: boolean
 }) {
-  const [classId, setClassId] = useState("all")
-  const [sectionId, setSectionId] = useState("all")
-  const [status, setStatus] = useState("all")
+  const [searchParams] = useSearchParams()
+  const requestedClassId = searchParams.get("classId") ?? "all"
+  const requestedSectionId = searchParams.get("sectionId") ?? "all"
+  const requestedStatusParam = searchParams.get("status")
+  const requestedStatus =
+    requestedStatusParam === "OPEN" ||
+    requestedStatusParam === "SUBMITTED" ||
+    requestedStatusParam === "VERIFIED"
+      ? requestedStatusParam
+      : "all"
+  const requestedDateFrom = searchParams.get("dateFrom") ?? ""
+  const requestedDateTo = searchParams.get("dateTo") ?? requestedDateFrom
+
+  const [classId, setClassId] = useState(requestedClassId)
+  const [sectionId, setSectionId] = useState(requestedSectionId)
+  const [status, setStatus] = useState(requestedStatus)
+  const [dateFilter, setDateFilter] = useState(
+    requestedDateFrom ? { from: requestedDateFrom, to: requestedDateTo } : null,
+  )
   const [openDialog, setOpenDialog] = useState(false)
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
 
@@ -68,6 +85,8 @@ export function AttendanceRegistersCard({
       classId: classId === "all" ? undefined : classId,
       sectionId: sectionId === "all" ? undefined : sectionId,
       status: status === "all" ? undefined : (status as AttendanceRegisterStatus),
+      dateFrom: dateFilter?.from,
+      dateTo: dateFilter?.to,
     },
     Boolean(sessionId),
   )
@@ -168,6 +187,26 @@ export function AttendanceRegistersCard({
           </div>
         </div>
 
+        {dateFilter && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            <span>
+              Showing registers for{" "}
+              {dateFilter.from === dateFilter.to
+                ? formatCalendarDate(dateFilter.from)
+                : `${formatCalendarDate(dateFilter.from)} to ${formatCalendarDate(dateFilter.to)}`}{" "}
+              only.
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setDateFilter(null)}
+            >
+              Show all dates
+            </Button>
+          </div>
+        )}
+
         {registersQuery.isPending && (
           <p className="text-sm text-muted-foreground">Loading attendance registers…</p>
         )}
@@ -207,7 +246,7 @@ export function AttendanceRegistersCard({
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium text-foreground tabular-nums">
-                      {formatFullDate(register.date)}
+                      {formatCalendarDate(register.date)}
                     </span>
                     <Badge variant="secondary" className={STATUS_STYLES[register.status]}>
                       {STATUS_LABEL[register.status]}
@@ -252,6 +291,11 @@ export function AttendanceRegistersCard({
         onOpenChange={setOpenDialog}
         sessionId={sessionId}
         classes={classes}
+        defaultClassId={classId !== "all" ? classId : undefined}
+        defaultSectionId={sectionId !== "all" ? sectionId : undefined}
+        defaultDate={
+          dateFilter && dateFilter.from === dateFilter.to ? dateFilter.from : undefined
+        }
       />
 
       <ConfirmDialog

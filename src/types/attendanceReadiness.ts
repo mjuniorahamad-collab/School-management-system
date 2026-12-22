@@ -1,11 +1,18 @@
 // Read-only attendance-readiness dashboard DTOs (server:
 // server/src/modules/attendance/attendance-readiness.types.ts).
 
+export type AttendanceReadinessRegisterActionStatus =
+  | "MISSING"
+  | "OPEN"
+  | "SUBMITTED"
+  | "RECORD_ISSUE"
+
 export interface AttendanceReadinessDateRow {
   date: string
   unconfirmedPlacementStudents: number
   pendingRegisterStudents: number
   otherBlockerStudents: number
+  pendingRegisterStatus: AttendanceReadinessRegisterActionStatus | null
 }
 
 export interface AttendanceReadinessMonthSummary {
