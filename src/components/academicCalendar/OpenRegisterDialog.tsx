@@ -28,6 +28,7 @@ interface OpenRegisterDialogProps {
   defaultClassId?: string
   defaultSectionId?: string
   defaultDate?: string
+  onSuccess?: () => void
 }
 
 export function OpenRegisterDialog({
@@ -38,6 +39,7 @@ export function OpenRegisterDialog({
   defaultClassId,
   defaultSectionId,
   defaultDate,
+  onSuccess,
 }: OpenRegisterDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -49,6 +51,7 @@ export function OpenRegisterDialog({
           defaultClassId={defaultClassId}
           defaultSectionId={defaultSectionId}
           defaultDate={defaultDate}
+          onSuccess={onSuccess}
         />
       )}
     </Dialog>
@@ -62,6 +65,7 @@ function OpenRegisterForm({
   defaultClassId,
   defaultSectionId,
   defaultDate,
+  onSuccess,
 }: {
   sessionId: string
   classes: ClassOption[]
@@ -69,6 +73,7 @@ function OpenRegisterForm({
   defaultClassId?: string
   defaultSectionId?: string
   defaultDate?: string
+  onSuccess?: () => void
 }) {
   const [classId, setClassId] = useState(defaultClassId ?? "")
   const [sectionId, setSectionId] = useState(defaultSectionId ?? "all")
@@ -87,7 +92,12 @@ function OpenRegisterForm({
         sectionId: sectionId === "all" ? null : sectionId,
         date,
       },
-      { onSuccess: () => onOpenChange(false) },
+      {
+        onSuccess: () => {
+          onOpenChange(false)
+          onSuccess?.()
+        },
+      },
     )
   }
 

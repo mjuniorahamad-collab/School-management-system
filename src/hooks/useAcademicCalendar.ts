@@ -122,6 +122,7 @@ export function useOpenAttendanceRegister() {
     mutationFn: (payload: OpenRegisterPayload) => academicCalendarService.openRegister(payload),
     onSuccess: (register) => {
       qc.invalidateQueries({ queryKey: REGISTERS_KEY })
+      qc.invalidateQueries({ queryKey: ["report-cards"] })
       toast.success("Attendance register ready", {
         description: `${register.date} · ${register.expectedCount} expected students`,
       })
@@ -136,6 +137,7 @@ export function useSubmitAttendanceRegister() {
     mutationFn: (id: string) => academicCalendarService.submitRegister(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: REGISTERS_KEY })
+      qc.invalidateQueries({ queryKey: ["report-cards"] })
       toast.success("Register submitted for verification")
     },
     onError: (error: Error) => toast.error("Could not submit register", { description: error.message }),
@@ -148,6 +150,7 @@ export function useVerifyAttendanceRegister() {
     mutationFn: (id: string) => academicCalendarService.verifyRegister(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: REGISTERS_KEY })
+      qc.invalidateQueries({ queryKey: ["report-cards"] })
       toast.success("Register verified")
     },
     onError: (error: Error) => toast.error("Could not verify register", { description: error.message }),
