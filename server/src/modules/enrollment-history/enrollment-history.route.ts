@@ -3,6 +3,7 @@ import { requireAuth } from "../../middleware/requireAuth.js"
 import { requirePermission } from "../../middleware/requirePermission.js"
 import {
   confirmPeriodHandler,
+  confirmPeriodsHandler,
   correctPeriodHandler,
   listPeriodsHandler,
 } from "./enrollment-history.controller.js"
@@ -19,6 +20,11 @@ enrollmentHistoryRouter.patch(
   "/:id",
   requirePermission("enrollment:history:manage"),
   correctPeriodHandler,
+)
+enrollmentHistoryRouter.post(
+  "/confirm-batch",
+  requirePermission("enrollment:history:manage"),
+  confirmPeriodsHandler,
 )
 enrollmentHistoryRouter.post(
   "/:id/confirm",

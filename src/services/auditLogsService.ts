@@ -18,6 +18,7 @@ function appendParams(
   if (query.action) params.set("action", query.action)
   if (query.actorId) params.set("actorId", query.actorId)
   if (query.entityId) params.set("entityId", query.entityId)
+  if (query.batchId) params.set("batchId", query.batchId)
   if (query.from) params.set("from", query.from)
   if (query.to) params.set("to", query.to)
   if (!exportOnly) {

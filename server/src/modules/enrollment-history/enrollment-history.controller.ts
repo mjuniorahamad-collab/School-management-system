@@ -2,7 +2,11 @@ import type { RequestHandler } from "express"
 import { ok } from "../../lib/response.js"
 import type { AuthUser } from "../../types/auth.js"
 import { parseWithZod } from "../../lib/validation.js"
-import { correctPeriodSchema, listPeriodsQuerySchema } from "./enrollment-history.schema.js"
+import {
+  confirmPeriodsSchema,
+  correctPeriodSchema,
+  listPeriodsQuerySchema,
+} from "./enrollment-history.schema.js"
 import * as enrollmentHistoryService from "./enrollment-history.service.js"
 
 function requireAuth(req: { auth?: AuthUser }): AuthUser {
@@ -32,4 +36,10 @@ export const correctPeriodHandler: RequestHandler = async (req, res) => {
 export const confirmPeriodHandler: RequestHandler = async (req, res) => {
   const auth = requireAuth(req)
   res.json(ok(await enrollmentHistoryService.confirmPeriod(routeParam(req.params.id), auth.school.id, auth)))
+}
+
+export const confirmPeriodsHandler: RequestHandler = async (req, res) => {
+  const input = parseWithZod(confirmPeriodsSchema, req.body, "Invalid placement confirmation data")
+  const auth = requireAuth(req)
+  res.json(ok(await enrollmentHistoryService.confirmPeriods(input, auth.school.id, auth)))
 }

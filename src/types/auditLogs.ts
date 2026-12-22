@@ -56,6 +56,7 @@ export type AuditEntityType =
   | "EVENT"
   | "SCHOOL_SETTING"
   | "AUTH"
+  | "STUDENT_ENROLLMENT_PERIOD"
 
 export interface AuditLogListItem {
   id: string
@@ -102,6 +103,7 @@ export interface ListAuditLogsQuery {
   action?: AuditAction
   actorId?: string
   entityId?: string
+  batchId?: string
   from?: string
   to?: string
 }
@@ -162,6 +164,7 @@ export const AUDIT_ENTITY_OPTIONS: AuditEntityType[] = [
   "EVENT",
   "SCHOOL_SETTING",
   "AUTH",
+  "STUDENT_ENROLLMENT_PERIOD",
 ]
 
 const ACTION_LABELS: Partial<Record<AuditAction, string>> = {
@@ -202,6 +205,7 @@ const ENTITY_LABELS: Partial<Record<AuditEntityType, string>> = {
   EXAM_TYPE: "Exam type",
   GRADING_BAND: "Grading band",
   SCHOOL_SETTING: "Setting",
+  STUDENT_ENROLLMENT_PERIOD: "Placement period",
 }
 
 export function formatAuditAction(action: AuditAction): string {

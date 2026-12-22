@@ -31,3 +31,8 @@ export interface EnrollmentPeriodListQuery {
   studentId?: string
   academicSessionId?: string
 }
+
+export interface EnrollmentPeriodsConfirmResult {
+  items: EnrollmentPeriodDetail[]
+  confirmedCount: number
+}

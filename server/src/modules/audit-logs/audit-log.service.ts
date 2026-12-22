@@ -145,6 +145,9 @@ export async function listAuditLogs(
   where.action = query.action as AuditAction | undefined
   if (query.actorId) where.actorId = query.actorId
   if (query.entityId) where.entityId = { contains: query.entityId, mode: "insensitive" }
+  if (query.batchId) {
+    where.metadata = { path: ["batchId"], equals: query.batchId }
+  }
   if (query.from || query.to) {
     where.createdAt = {}
     if (query.from) where.createdAt.gte = new Date(`${query.from}T00:00:00.000Z`)
@@ -226,6 +229,9 @@ export async function exportAuditLogsCsv(
   where.entityType = query.entityType as AuditEntityType | undefined
   where.action = query.action as AuditAction | undefined
   if (query.actorId) where.actorId = query.actorId
+  if (query.batchId) {
+    where.metadata = { path: ["batchId"], equals: query.batchId }
+  }
 
   const rows = await prisma.auditLog.findMany({
     where,

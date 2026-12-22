@@ -46,6 +46,7 @@ export function AuditLogsPage() {
   const action = readParam(searchParams, "action")
   const from = readParam(searchParams, "from")
   const to = readParam(searchParams, "to")
+  const batchId = readParam(searchParams, "batchId")
   const page = Math.max(1, Number(readParam(searchParams, "page")) || 1)
   const pageSize = Math.max(1, Number(readParam(searchParams, "pageSize")) || DEFAULT_PAGE_SIZE)
 
@@ -74,6 +75,7 @@ export function AuditLogsPage() {
     search: search || undefined,
     entityType: asEnum(entityType, AUDIT_ENTITY_OPTIONS),
     action: asEnum(action, AUDIT_ACTION_OPTIONS),
+    batchId: batchId || undefined,
     from: from || undefined,
     to: to || undefined,
   }
@@ -91,12 +93,20 @@ export function AuditLogsPage() {
     setSearchParams(next, { replace: true })
   }
 
+  function clearBatchFilter() {
+    const next = new URLSearchParams(searchParams)
+    next.delete("batchId")
+    next.delete("page")
+    setSearchParams(next, { replace: true })
+  }
+
   const exportHref = buildAuditLogsExportUrl({
     page,
     pageSize,
     search: search || undefined,
     entityType: query.entityType,
     action: query.action,
+    batchId: batchId || undefined,
     from: from || undefined,
     to: to || undefined,
   })
@@ -136,6 +146,19 @@ export function AuditLogsPage() {
           onFromChange={setFromDraft}
           onToChange={setToDraft}
         />
+
+        {batchId && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
+            <span>Showing all records from one placement confirmation batch.</span>
+            <button
+              type="button"
+              onClick={clearBatchFilter}
+              className="rounded px-2 py-1 text-sm font-medium text-primary hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              Clear batch filter
+            </button>
+          </div>
+        )}
 
         <AuditLogsTable
           items={items}

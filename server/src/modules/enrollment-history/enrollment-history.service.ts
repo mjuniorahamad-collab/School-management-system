@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { Prisma } from "@prisma/client"
 import { badRequestError, notFoundError } from "../../lib/ApiError.js"
 import { getPrisma } from "../../lib/database.js"
@@ -14,12 +15,22 @@ import {
   enrollmentPeriodOverlapError,
   isEnrollmentPeriodOverlapError,
 } from "./enrollment-history.errors.js"
-import { assertPeriodRange, rangesOverlap } from "./enrollment-history.rules.js"
-import type { CorrectPeriodInput, ListPeriodsQuery } from "./enrollment-history.schema.js"
+import {
+  assertPeriodRange,
+  placementConfirmationAuditSummary,
+  rangesOverlap,
+  rowsSharePlacementGroup,
+} from "./enrollment-history.rules.js"
+import type {
+  ConfirmPeriodsInput,
+  CorrectPeriodInput,
+  ListPeriodsQuery,
+} from "./enrollment-history.schema.js"
 import type {
   EnrollmentPeriodDetail,
   EnrollmentPeriodListResult,
   EnrollmentPeriodListRow,
+  EnrollmentPeriodsConfirmResult,
 } from "./enrollment-history.types.js"
 
 type PrismaClient = NonNullable<Awaited<ReturnType<typeof getPrisma>>>
@@ -565,4 +576,91 @@ export async function confirmPeriod(
     return updated
   })
   return toPeriodDetail(row)
+}
+
+/**
+ * Confirms a set of pending placement periods in one transaction. The UI offers
+ * this only for rows that share the same class, section and date range; the
+ * service enforces that group rule so a mixed batch cannot be confirmed.
+ */
+export async function confirmPeriods(
+  input: ConfirmPeriodsInput,
+  schoolId: string,
+  actor: AuthUser,
+): Promise<EnrollmentPeriodsConfirmResult> {
+  const prisma = await requirePrisma()
+  const ids = [...new Set(input.ids)]
+  const existing = await prisma.studentEnrollmentPeriod.findMany({
+    where: { id: { in: ids }, schoolId },
+    orderBy: [{ effectiveFrom: "asc" }],
+    include: LIST_PERIOD_INCLUDE,
+  })
+  if (existing.length !== ids.length) {
+    throw notFoundError("One or more enrollment periods were not found")
+  }
+
+  const first = existing[0]
+  if (!first) throw badRequestError("Select at least one placement period")
+  if (!rowsSharePlacementGroup(existing)) {
+    throw badRequestError(
+      "Selected placement periods must share the same class, section and date range",
+    )
+  }
+
+  const auditActor = await resolveAuditActor(prisma, schoolId, actor)
+  const confirmedAt = new Date()
+  const batchId = randomUUID()
+  const className = first.class.name
+  const sectionName = first.section?.name ?? null
+  const effectiveFrom = dateOnlyOf(first.effectiveFrom)
+  const effectiveTo = first.effectiveTo ? dateOnlyOf(first.effectiveTo) : null
+  const rows = await prisma.$transaction(async (tx) => {
+    await lockSessionForUpdate(tx, {
+      schoolId,
+      academicSessionId: first.academicSessionId,
+    })
+    const updatedRows: EnrollmentPeriodDetail[] = []
+    for (const period of existing) {
+      const updated = await tx.studentEnrollmentPeriod.update({
+        where: { id: period.id },
+        data: { confirmedAt, confirmedByUserId: actor.id },
+      })
+      const studentName = fullName(
+        period.student.firstName,
+        period.student.middleName,
+        period.student.lastName,
+      )
+      await recordAudit(tx, {
+        schoolId,
+        ...auditFields(auditActor),
+        action: "UPDATE",
+        entityType: "STUDENT_ENROLLMENT_PERIOD",
+        entityId: period.id,
+        summary: placementConfirmationAuditSummary({
+          studentName,
+          className,
+          sectionName,
+          effectiveFrom,
+          effectiveTo,
+          batchCount: existing.length,
+        }),
+        metadata: {
+          batchId,
+          batchCount: existing.length,
+          studentName,
+          admissionNumber: period.student.admissionNumber,
+          className,
+          sectionName,
+          effectiveFrom,
+          effectiveTo,
+        },
+        diff: {
+          fields: [{ field: "confirmedAt", before: period.confirmedAt, after: updated.confirmedAt }],
+        },
+      })
+      updatedRows.push(toPeriodDetail(updated))
+    }
+    return updatedRows
+  })
+  return { items: rows, confirmedCount: rows.length }
 }

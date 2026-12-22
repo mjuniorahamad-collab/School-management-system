@@ -18,6 +18,7 @@ export const listAuditLogsQuerySchema = z.object({
   action: optionalParam(auditActionSchema),
   actorId: optionalParam(z.string().trim().min(1).max(64)),
   entityId: optionalParam(z.string().trim().min(1).max(64)),
+  batchId: optionalParam(z.string().trim().min(1).max(64)),
   from: optionalParam(dateSchema),
   to: optionalParam(dateSchema),
   search: optionalParam(z.string().trim().min(1).max(100)),

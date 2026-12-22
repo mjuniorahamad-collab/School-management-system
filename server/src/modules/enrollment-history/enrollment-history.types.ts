@@ -31,3 +31,8 @@ export interface EnrollmentPeriodListResult {
   items: EnrollmentPeriodListRow[]
   total: number
 }
+
+export interface EnrollmentPeriodsConfirmResult {
+  items: EnrollmentPeriodDetail[]
+  confirmedCount: number
+}

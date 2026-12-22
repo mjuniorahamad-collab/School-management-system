@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { Fragment, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Check, RefreshCw } from "lucide-react"
 import { useAuth } from "@/auth/useAuth"
@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useAcademicSessions } from "@/hooks/useAcademicSessions"
 import {
   useConfirmEnrollmentPeriod,
+  useConfirmEnrollmentPeriods,
   useEnrollmentPeriods,
 } from "@/hooks/useEnrollmentHistory"
 import { formatCalendarDate } from "@/lib/format"
@@ -34,6 +35,43 @@ function dateRangeLabel(row: Pick<EnrollmentPeriodListRow, "effectiveFrom" | "ef
   const from = formatCalendarDate(row.effectiveFrom)
   if (!row.effectiveTo) return `${from} → Open`
   return `${from} → ${formatCalendarDate(row.effectiveTo)}`
+}
+
+function placementGroupKey(
+  row: Pick<
+    EnrollmentPeriodListRow,
+    "academicSessionId" | "classId" | "sectionId" | "effectiveFrom" | "effectiveTo"
+  >,
+): string {
+  return [
+    row.academicSessionId,
+    row.classId,
+    row.sectionId ?? "",
+    row.effectiveFrom,
+    row.effectiveTo ?? "",
+  ].join("|")
+}
+
+function groupRows(rows: EnrollmentPeriodListRow[]): Array<{
+  key: string
+  label: string
+  rows: EnrollmentPeriodListRow[]
+}> {
+  const groups = new Map<string, EnrollmentPeriodListRow[]>()
+  for (const row of rows) {
+    const key = placementGroupKey(row)
+    const existing = groups.get(key)
+    if (existing) existing.push(row)
+    else groups.set(key, [row])
+  }
+  return [...groups.entries()].map(([key, groupRows]) => {
+    const first = groupRows[0]
+    return {
+      key,
+      label: `${placementLabel(first)} · ${dateRangeLabel(first)}`,
+      rows: groupRows,
+    }
+  })
 }
 
 export function PlacementConfirmationsPage() {
@@ -53,7 +91,10 @@ export function PlacementConfirmationsPage() {
   const sessionId = selectedSessionId || defaultSessionId
 
   const [confirming, setConfirming] = useState<EnrollmentPeriodListRow | null>(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const confirmMutation = useConfirmEnrollmentPeriod()
+  const bulkConfirmMutation = useConfirmEnrollmentPeriods()
 
   const periodsQuery = useEnrollmentPeriods({ academicSessionId: sessionId }, canManage)
   const hasFilters = Boolean(classFilter || sectionFilter || dateFilter)
@@ -69,6 +110,35 @@ export function PlacementConfirmationsPage() {
 
   const isLoading = sessionsQuery.isLoading || (Boolean(sessionId) && periodsQuery.isLoading)
   const error = sessionsQuery.error ?? periodsQuery.error
+
+  const groups = groupRows(unconfirmed)
+  const selectedRows = unconfirmed.filter((row) => selectedIds.has(row.id))
+  const selectedCount = selectedRows.length
+
+  function toggleRow(row: EnrollmentPeriodListRow, checked: boolean) {
+    setSelectedIds((current) => {
+      const rowGroupKey = placementGroupKey(row)
+      const firstSelected = unconfirmed.find((item) => current.has(item.id))
+      if (checked && firstSelected && placementGroupKey(firstSelected) !== rowGroupKey) {
+        return new Set([row.id])
+      }
+      const next = new Set(current)
+      if (checked) next.add(row.id)
+      else next.delete(row.id)
+      return next
+    })
+  }
+
+  function toggleGroup(group: { key: string; rows: EnrollmentPeriodListRow[] }, checked: boolean) {
+    setSelectedIds((current) => {
+      const firstSelected = unconfirmed.find((item) => current.has(item.id))
+      if (checked) {
+        return new Set(group.rows.map((row) => row.id))
+      }
+      if (firstSelected && placementGroupKey(firstSelected) !== group.key) return current
+      return new Set<string>()
+    })
+  }
 
   if (!canManage) {
     return (
@@ -210,49 +280,148 @@ export function PlacementConfirmationsPage() {
                 </p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead>
-                    <tr className="border-b text-xs text-muted-foreground">
-                      <th className="py-2 pr-3 font-medium">Student</th>
-                      <th className="py-2 pr-3 font-medium">Placement</th>
-                      <th className="py-2 pr-3 font-medium">Date range</th>
-                      <th className="py-2 font-medium">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {unconfirmed.map((period) => (
-                      <tr key={period.id} className="border-b last:border-b-0">
-                        <td className="py-3 pr-3">
-                          <div className="font-medium">{period.studentName}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {period.admissionNumber}
-                          </div>
-                        </td>
-                        <td className="py-3 pr-3">{placementLabel(period)}</td>
-                        <td className="py-3 pr-3 whitespace-nowrap">
-                          {dateRangeLabel(period)}
-                        </td>
-                        <td className="py-3">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setConfirming(period)}
-                          >
-                            <Check aria-hidden="true" />
-                            Confirm
-                          </Button>
-                        </td>
+              <div className="flex flex-col gap-3">
+                {selectedCount > 0 && selectedRows[0] && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-sm">
+                    <span>
+                      {selectedCount} selected · {placementLabel(selectedRows[0])} ·{" "}
+                      {dateRangeLabel(selectedRows[0])}
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedIds(new Set())}
+                      >
+                        Clear selection
+                      </Button>
+                      <Button type="button" size="sm" onClick={() => setBulkOpen(true)}>
+                        <Check aria-hidden="true" />
+                        Confirm selected ({selectedCount})
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead>
+                      <tr className="border-b text-xs text-muted-foreground">
+                        <th className="w-8 py-2 pr-3 font-medium">
+                          <span className="sr-only">Select</span>
+                        </th>
+                        <th className="py-2 pr-3 font-medium">Student</th>
+                        <th className="py-2 pr-3 font-medium">Placement</th>
+                        <th className="py-2 pr-3 font-medium">Date range</th>
+                        <th className="py-2 font-medium">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {groups.map((group) => {
+                        const groupSelectedCount = group.rows.filter((row) =>
+                          selectedIds.has(row.id),
+                        ).length
+                        const allSelected = groupSelectedCount === group.rows.length
+                        return (
+                          <Fragment key={group.key}>
+                            {group.rows.length > 1 && (
+                              <tr className="border-b bg-muted/40">
+                                <td colSpan={5} className="py-2 pr-3">
+                                  <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
+                                    <input
+                                      type="checkbox"
+                                      className="size-4 accent-primary"
+                                      checked={allSelected}
+                                      onChange={(event) =>
+                                        toggleGroup(group, event.target.checked)
+                                      }
+                                    />
+                                    <span>
+                                      {group.label} · {group.rows.length} pending
+                                      {groupSelectedCount > 0 && !allSelected
+                                        ? ` (${groupSelectedCount} selected)`
+                                        : ""}
+                                    </span>
+                                  </label>
+                                </td>
+                              </tr>
+                            )}
+                            {group.rows.map((period) => (
+                              <tr key={period.id} className="border-b last:border-b-0">
+                                <td className="py-3 pr-3">
+                                  <input
+                                    type="checkbox"
+                                    className="size-4 accent-primary"
+                                    aria-label={`Select ${period.studentName}`}
+                                    checked={selectedIds.has(period.id)}
+                                    onChange={(event) =>
+                                      toggleRow(period, event.target.checked)
+                                    }
+                                  />
+                                </td>
+                                <td className="py-3 pr-3">
+                                  <div className="font-medium">{period.studentName}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {period.admissionNumber}
+                                  </div>
+                                </td>
+                                <td className="py-3 pr-3">{placementLabel(period)}</td>
+                                <td className="py-3 pr-3 whitespace-nowrap">
+                                  {dateRangeLabel(period)}
+                                </td>
+                                <td className="py-3">
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => setConfirming(period)}
+                                  >
+                                    <Check aria-hidden="true" />
+                                    Confirm
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </Fragment>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </CardContent>
         </Card>
       )}
+
+      <ConfirmDialog
+        open={bulkOpen}
+        onOpenChange={(open) => {
+          if (!open && !bulkConfirmMutation.isPending) setBulkOpen(false)
+        }}
+        title={`Confirm ${selectedCount} placement period${selectedCount === 1 ? "" : "s"}?`}
+        description={
+          selectedRows[0]
+            ? `${placementLabel(selectedRows[0])} · ${dateRangeLabel(selectedRows[0])} · ${selectedCount} pending student${selectedCount === 1 ? "" : "s"}. This makes these placements authoritative for attendance and report cards.`
+            : ""
+        }
+        confirmLabel={`Confirm ${selectedCount} placement${selectedCount === 1 ? "" : "s"}`}
+        pendingLabel="Confirming…"
+        confirmVariant="default"
+        isPending={bulkConfirmMutation.isPending}
+        onConfirm={() => {
+          if (selectedRows.length === 0) return
+          bulkConfirmMutation.mutate(
+            selectedRows.map((row) => row.id),
+            {
+              onSuccess: () => {
+                setSelectedIds(new Set())
+                setBulkOpen(false)
+              },
+            },
+          )
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(confirming)}

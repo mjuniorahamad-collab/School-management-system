@@ -16,5 +16,12 @@ export const correctPeriodSchema = z
   })
   .strict()
 
+export const confirmPeriodsSchema = z
+  .object({
+    ids: z.array(z.string().uuid()).min(1).max(500),
+  })
+  .strict()
+
 export type ListPeriodsQuery = z.infer<typeof listPeriodsQuerySchema>
 export type CorrectPeriodInput = z.infer<typeof correctPeriodSchema>
+export type ConfirmPeriodsInput = z.infer<typeof confirmPeriodsSchema>

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -14,6 +15,24 @@ function renderValue(value: unknown): string {
   if (value === null || value === undefined) return "—"
   if (typeof value === "object") return JSON.stringify(value)
   return String(value)
+}
+
+const METADATA_LABELS: Record<string, string> = {
+  batchId: "Batch ID",
+  batchCount: "Students in batch",
+  studentName: "Student",
+  admissionNumber: "Admission number",
+  className: "Class",
+  sectionName: "Section",
+  effectiveFrom: "Effective from",
+  effectiveTo: "Effective to",
+}
+
+function metadataLabel(key: string): string {
+  return (
+    METADATA_LABELS[key] ??
+    key.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (char) => char.toUpperCase())
+  )
 }
 
 function DiffTable({ fields }: { fields: AuditLogDiffField[] }) {
@@ -109,11 +128,23 @@ export function AuditLogDetailDialog({ logId, onOpenChange }: AuditLogDetailDial
                 <div className="flex flex-col gap-1 rounded-lg bg-card p-3 ring-1 ring-foreground/10">
                   {Object.entries(data.metadata).map(([key, value]) => (
                     <p key={key} className="text-xs text-muted-foreground">
-                      <span className="font-medium text-foreground">{key}</span>: {renderValue(value)}
+                      <span className="font-medium text-foreground">{metadataLabel(key)}</span>:{" "}
+                      {key === "effectiveTo" && value === null ? "Open" : renderValue(value)}
                     </p>
                   ))}
                 </div>
               </div>
+            )}
+
+            {typeof data.metadata?.batchId === "string" && (
+              <Button asChild variant="outline" size="sm" className="self-start">
+                <Link
+                  to={`/audit-logs?${new URLSearchParams({ batchId: data.metadata.batchId }).toString()}`}
+                  onClick={() => onOpenChange(false)}
+                >
+                  View all records in this batch
+                </Link>
+              </Button>
             )}
           </div>
         )}

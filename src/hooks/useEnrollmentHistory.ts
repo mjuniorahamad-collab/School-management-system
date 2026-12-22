@@ -26,3 +26,17 @@ export function useConfirmEnrollmentPeriod() {
       toast.error("Could not confirm placement period", { description: error.message }),
   })
 }
+
+export function useConfirmEnrollmentPeriods() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => enrollmentHistoryService.confirmMany(ids),
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ENROLLMENT_HISTORY_KEY })
+      queryClient.invalidateQueries({ queryKey: ["report-cards"] })
+      toast.success(`${result.confirmedCount} placement periods confirmed`)
+    },
+    onError: (error: Error) =>
+      toast.error("Could not confirm placement periods", { description: error.message }),
+  })
+}
