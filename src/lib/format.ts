@@ -79,7 +79,10 @@ export function formatINRCompact(value: number): string {
 }
 
 export function formatPercent(value: number, fractionDigits = 0): string {
-  return `${value.toFixed(fractionDigits)}%`
+  const formatted = value.toFixed(fractionDigits)
+  // Drop meaningless trailing zeros (80.0% → 80%) while keeping real precision.
+  const trimmed = formatted.includes(".") ? formatted.replace(/\.?0+$/, "") : formatted
+  return `${trimmed}%`
 }
 
 const MONTHS_SHORT = [

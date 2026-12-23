@@ -66,4 +66,19 @@ describe("ResultsSection", () => {
     expect(screen.getByText("80.4%")).toBeTruthy()
     expect(screen.queryByText("80%")).toBeNull()
   })
+
+  it("omits a trailing zero for an exact overall percentage", () => {
+    const fixture = resultsFixture()
+    fixture.results[0].totalPercentage = 80
+    usePortalResultsMock.mockReturnValue({
+      data: fixture,
+      isLoading: false,
+      isError: false,
+    })
+
+    render(<ResultsSection studentId="student-1" />)
+
+    expect(screen.getByText("80%")).toBeTruthy()
+    expect(screen.queryByText("80.0%")).toBeNull()
+  })
 })

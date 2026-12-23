@@ -3,6 +3,7 @@ import {
   formatDateDay,
   formatDateMonth,
   formatFullDate,
+  formatPercent,
   formatShortDate,
 } from "./format"
 
@@ -41,5 +42,16 @@ describe("date helpers in a negative UTC offset timezone", () => {
     expect(formatShortDate("2027-01-01T02:00:00.000Z")).toBe("31 Dec")
     expect(formatDateDay("2027-01-01T02:00:00.000Z")).toBe("31")
     expect(formatDateMonth("2027-01-01T02:00:00.000Z")).toBe("Dec")
+  })
+})
+
+describe("formatPercent", () => {
+  it("drops trailing zeros for exact scores while keeping real decimal precision", () => {
+    expect(formatPercent(80, 1)).toBe("80%")
+    expect(formatPercent(100, 1)).toBe("100%")
+    expect(formatPercent(80.4, 1)).toBe("80.4%")
+    expect(formatPercent(73.33, 1)).toBe("73.3%")
+    expect(formatPercent(99.5, 2)).toBe("99.5%")
+    expect(formatPercent(100, 0)).toBe("100%")
   })
 })
