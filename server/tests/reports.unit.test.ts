@@ -13,7 +13,7 @@ import {
   reportToCsv,
   studentRosterToCsv,
 } from "../src/modules/reports/report.csv.js"
-import type { AttendanceSummaryReport } from "../src/modules/reports/report.types.js"
+import type { AcademicPerformanceReport, AttendanceSummaryReport } from "../src/modules/reports/report.types.js"
 
 describe("report.rules (pure report calculations)", () => {
   it("ratios a part to a whole as a 1-decimal percentage", () => {
@@ -292,6 +292,64 @@ describe("report.csv (individual serializers)", () => {
     })
     expect(csv).toContain('"ADM-10"')
     expect(csv).toContain('"",')
+  })
+
+  it("trims trailing zeros from percentage columns in CSV exports", () => {
+    const report: AcademicPerformanceReport = {
+      exam: {
+        id: "e",
+        name: "Term 1",
+        status: "FINAL",
+        examTypeName: "Term Exam",
+        className: "Grade 4",
+        sectionName: "A",
+        publishedAt: "2026-06-20",
+        finalizedAt: "2026-06-25",
+      },
+      summary: {
+        students: 2,
+        completeStudents: 2,
+        averagePercentage: 91.25,
+        passCount: 2,
+        passRate: 100,
+        subjects: [],
+      },
+      classes: [],
+      items: [
+        {
+          studentId: "st1",
+          admissionNumber: "ADM-1",
+          studentName: "Ayesha Khan",
+          className: "Grade 4",
+          sectionName: "A",
+          rank: 1,
+          totalObtained: 82.5,
+          totalMaxMarks: 100,
+          totalPercentage: 82.5,
+          grade: "A",
+          isPass: true,
+        },
+        {
+          studentId: "st2",
+          admissionNumber: "ADM-2",
+          studentName: "Bilal Ahmed",
+          className: "Grade 4",
+          sectionName: "A",
+          rank: 2,
+          totalObtained: 100,
+          totalMaxMarks: 100,
+          totalPercentage: 100,
+          grade: "A+",
+          isPass: true,
+        },
+      ],
+    }
+
+    const csv = academicPerformanceToCsv(report)
+    expect(csv).toContain('"82.50","100.00","82.5","A","YES"')
+    expect(csv).toContain('"100.00","100.00","100","A+","YES"')
+    expect(csv).not.toContain('"82.50","100.00","82.50"')
+    expect(csv).not.toContain('"100.00","100.00","100.00"')
   })
 
   it("serializes the admissions summary with status columns", () => {

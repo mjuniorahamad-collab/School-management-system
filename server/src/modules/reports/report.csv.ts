@@ -18,6 +18,12 @@ export function reportFileName(key: ReportKey, dateISO: string): string {
   return `${key}-${dateISO}.csv`
 }
 
+/** Formats a percentage cell with at most two decimals and no trailing zeros. */
+function formatPercentCell(value: number): string {
+  if (!Number.isFinite(value)) return ""
+  return value.toFixed(2).replace(/\.?0+$/, "")
+}
+
 export function studentRosterToCsv(items: readonly ReportRosterItem[]): string {
   return rowsToCsv(
     [
@@ -78,7 +84,7 @@ export function attendanceSummaryToCsv(report: AttendanceSummaryReport): string 
         row.absent,
         row.holiday,
         row.total,
-        row.presentRate,
+        formatPercentCell(row.presentRate),
       ]),
       ...report.daily.map((row) => [
         "Daily",
@@ -90,7 +96,7 @@ export function attendanceSummaryToCsv(report: AttendanceSummaryReport): string 
         row.absent,
         row.holiday,
         row.total,
-        row.presentRate,
+        formatPercentCell(row.presentRate),
       ]),
     ],
   )
@@ -107,7 +113,7 @@ export function academicPerformanceToCsv(report: AcademicPerformanceReport): str
       item.sectionName ?? "",
       item.totalObtained !== null ? item.totalObtained.toFixed(2) : "",
       item.totalMaxMarks !== null ? item.totalMaxMarks.toFixed(2) : "",
-      item.totalPercentage !== null ? item.totalPercentage.toFixed(2) : "",
+      item.totalPercentage !== null ? formatPercentCell(item.totalPercentage) : "",
       item.grade ?? "",
       item.isPass === null ? "" : item.isPass ? "YES" : "NO",
     ]),
