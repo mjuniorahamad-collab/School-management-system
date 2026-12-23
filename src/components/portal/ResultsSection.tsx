@@ -49,7 +49,7 @@ export function ResultsSection({ studentId }: { studentId: string }) {
                   {exam.isComplete ? (
                     <>
                       <span className="text-sm font-semibold tabular-nums text-foreground">
-                        {exam.totalPercentage !== null ? formatPercent(exam.totalPercentage, 1) : "—"}
+                        {exam.totalPercentage !== null ? formatPercent(exam.totalPercentage) : "—"}
                       </span>
                       {exam.grade ? <Badge variant="secondary">{exam.grade}</Badge> : null}
                       <ExamPassBadge isPass={exam.isPass} isAbsent={false} />

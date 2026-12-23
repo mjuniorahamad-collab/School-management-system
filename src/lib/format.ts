@@ -83,8 +83,13 @@ function trimTrailingDecimalZeros(formatted: string): string {
   return formatted.includes(".") ? formatted.replace(/\.?0+$/, "") : formatted
 }
 
-export function formatPercent(value: number, fractionDigits = 0): string {
-  return `${trimTrailingDecimalZeros(value.toFixed(fractionDigits))}%`
+/** Formats a number as a percentage value without the suffix (2 decimals max). */
+export function formatPercentValue(value: number, fractionDigits = 2): string {
+  return trimTrailingDecimalZeros(value.toFixed(fractionDigits))
+}
+
+export function formatPercent(value: number, fractionDigits = 2): string {
+  return `${formatPercentValue(value, fractionDigits)}%`
 }
 
 /**

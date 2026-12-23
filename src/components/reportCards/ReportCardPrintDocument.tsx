@@ -3,7 +3,7 @@ import { PrintFieldGrid, PrintSection } from "@/components/print/PrintFields"
 import { PrintSignatureRow } from "@/components/print/PrintSignatures"
 import { PrintTable, type PrintTableColumn } from "@/components/print/PrintTable"
 import { PrintTotals } from "@/components/print/PrintTotals"
-import { formatFullDate } from "@/lib/format"
+import { formatFullDate, formatPercentValue } from "@/lib/format"
 import { formatReportCardCount, formatReportCardPercentage } from "@/lib/reportCardLifecycle"
 import {
   reportCardAnnualResultLabel,
@@ -120,8 +120,8 @@ export function ReportCardPrintDocument({ snapshot }: { snapshot: ReportCardSnap
 
   const gradingColumns: PrintTableColumn<ReportCardSnapshotGradingBand>[] = [
     { key: "grade", header: "Grade", render: (band) => band.grade },
-    { key: "min", header: "Minimum %", numeric: true, render: (band) => String(band.minPercent) },
-    { key: "max", header: "Maximum %", numeric: true, render: (band) => String(band.maxPercent) },
+    { key: "min", header: "Minimum %", numeric: true, render: (band) => formatPercentValue(band.minPercent) },
+    { key: "max", header: "Maximum %", numeric: true, render: (band) => formatPercentValue(band.maxPercent) },
   ]
 
   const resolutionColumns: PrintTableColumn<ReportCardSnapshotV2ExamResolution>[] = [

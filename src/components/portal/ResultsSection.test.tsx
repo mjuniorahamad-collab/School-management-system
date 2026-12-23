@@ -67,9 +67,46 @@ describe("ResultsSection", () => {
     expect(screen.queryByText("80%")).toBeNull()
   })
 
+  it("keeps subject percentage decimals and trims trailing zeros", () => {
+    const fixture = resultsFixture()
+    fixture.results[0].marks = [
+      {
+        subjectName: "Mathematics",
+        maxMarks: 100,
+        obtainedMarks: 73.33,
+        percentage: 73.33,
+        grade: "B",
+        isPass: true,
+        isAbsent: false,
+        remarks: null,
+      },
+      {
+        subjectName: "Science",
+        maxMarks: 100,
+        obtainedMarks: 80,
+        percentage: 80,
+        grade: "A",
+        isPass: true,
+        isAbsent: false,
+        remarks: null,
+      },
+    ]
+    usePortalResultsMock.mockReturnValue({
+      data: fixture,
+      isLoading: false,
+      isError: false,
+    })
+
+    render(<ResultsSection studentId="student-1" />)
+
+    expect(screen.getByText("73.33%")).toBeTruthy()
+    expect(screen.getByText("80%")).toBeTruthy()
+    expect(screen.queryByText("73.3%")).toBeNull()
+  })
+
   it("omits a trailing zero for an exact overall percentage", () => {
     const fixture = resultsFixture()
-    fixture.results[0].totalPercentage = 80
+    fixture.totalPercentage = 80
     usePortalResultsMock.mockReturnValue({
       data: fixture,
       isLoading: false,

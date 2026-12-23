@@ -5,6 +5,7 @@ import {
   formatFullDate,
   formatPercent,
   formatPercentString,
+  formatPercentValue,
   formatShortDate,
 } from "./format"
 
@@ -54,6 +55,15 @@ describe("formatPercent", () => {
     expect(formatPercent(73.33, 1)).toBe("73.3%")
     expect(formatPercent(99.5, 2)).toBe("99.5%")
     expect(formatPercent(100, 0)).toBe("100%")
+  })
+
+  it("keeps up to two real decimals by default while trimming trailing zeros", () => {
+    expect(formatPercent(82.5)).toBe("82.5%")
+    expect(formatPercent(80)).toBe("80%")
+    expect(formatPercent(73.33)).toBe("73.33%")
+    expect(formatPercent(100)).toBe("100%")
+    expect(formatPercentValue(82.5)).toBe("82.5")
+    expect(formatPercentValue(100)).toBe("100")
   })
 
   it("trims server decimal percentage strings without losing real decimals", () => {

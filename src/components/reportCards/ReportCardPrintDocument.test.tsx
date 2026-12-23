@@ -181,6 +181,40 @@ describe("ReportCardPrintDocument", () => {
     expect(container.textContent).toContain("Principal")
   })
 
+  it("trims trailing zeros from 82.50 and 100.00 frozen percentages", () => {
+    const base = v2Snapshot()
+    const { container } = render(
+      <ReportCardPrintDocument
+        snapshot={v2Snapshot({
+          subjects: [
+            { ...base.subjects[0], percentage: "82.50" },
+            { ...base.subjects[1], percentage: "100.00" },
+          ],
+          overall: { ...base.overall, percentage: "82.50" },
+          attendance: {
+            windowStart: "2026-01-01",
+            windowEnd: "2026-03-05",
+            attendancePercentage: "100.00",
+            attendancePercentageValue: 100,
+            instructionalDays: 10,
+            verifiedInstructionalDays: 10,
+            presentDays: 10,
+            lateDays: 0,
+            absentDays: 0,
+            totalWeightedUnits: 10,
+            earnedWeightedUnits: 10,
+          },
+        })}
+      />,
+    )
+
+    const text = container.textContent ?? ""
+    expect(text).toContain("82.5%")
+    expect(text).toContain("100%")
+    expect(text).not.toContain("82.50%")
+    expect(text).not.toContain("100.00%")
+  })
+
   it("never prints an issue date or an overall grade", () => {
     const { container } = render(<ReportCardPrintDocument snapshot={v2Snapshot()} />)
 
