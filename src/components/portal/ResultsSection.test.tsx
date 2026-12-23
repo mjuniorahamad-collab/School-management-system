@@ -106,7 +106,7 @@ describe("ResultsSection", () => {
 
   it("omits a trailing zero for an exact overall percentage", () => {
     const fixture = resultsFixture()
-    fixture.totalPercentage = 80
+    fixture.results[0].totalPercentage = 80
     usePortalResultsMock.mockReturnValue({
       data: fixture,
       isLoading: false,

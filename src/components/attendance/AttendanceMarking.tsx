@@ -1,6 +1,7 @@
 import { Users } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatPercent } from "@/lib/format"
 import { ATTENDANCE_STATUS_LABELS } from "@/types/attendance"
 import type { AttendanceStatusType } from "@/types/attendance"
 
@@ -134,7 +135,7 @@ export function AttendanceSummaryBadge({ percent }: { percent: number }) {
         : "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
   return (
     <Badge variant="secondary" className={`border-transparent font-medium ${tone}`}>
-      {percent}%
+      {formatPercent(percent)}
     </Badge>
   )
 }

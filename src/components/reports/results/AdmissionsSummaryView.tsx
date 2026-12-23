@@ -12,7 +12,7 @@ export function AdmissionsSummaryView({ report }: { report: AdmissionsSummaryRep
         stats={[
           { label: "Applications", value: String(total), tone: "default" },
           { label: "Converted", value: String(converted), tone: "positive" },
-          { label: "Conversion rate", value: formatPercent(conversionRate, 1), tone: "default" },
+          { label: "Conversion rate", value: formatPercent(conversionRate), tone: "default" },
           { label: "Pending", value: String(statusCounts.PENDING ?? 0), tone: "warning" },
         ]}
       />

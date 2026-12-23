@@ -16,7 +16,7 @@ export function FeeCollectionView({ report }: { report: FeeCollectionReport }) {
             value: formatINR(summary.outstanding),
             tone: summary.outstanding > 0 ? "warning" : "positive",
           },
-          { label: "Collection rate", value: formatPercent(summary.collectionRate, 1), tone: "default" },
+          { label: "Collection rate", value: formatPercent(summary.collectionRate), tone: "default" },
         ]}
       />
 

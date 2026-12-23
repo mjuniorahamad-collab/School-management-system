@@ -23,7 +23,7 @@ import { ChartTooltip } from "@/components/charts/ChartTooltip"
 import { useFeeAnalytics } from "@/hooks/useDashboardData"
 import { useTheme } from "@/theme/useTheme"
 import { cn } from "@/lib/utils"
-import { formatINR, formatINRCompact } from "@/lib/format"
+import { formatINR, formatINRCompact, formatPercent } from "@/lib/format"
 import { niceAxisMax } from "@/lib/chartAxis"
 import { trendMeta } from "@/lib/trend"
 import type { FeePeriod } from "@/types/dashboard"
@@ -121,7 +121,7 @@ export function FeesCollectionCard({ className }: FeesCollectionCardProps) {
                 >
                   <TrendArrow className="size-3.5" aria-hidden="true" />
                   {trend.tone === "positive" ? "+" : ""}
-                  {data.trendPercent}%
+                  {data.trendPercent !== null ? formatPercent(data.trendPercent) : null}
                 </span>
               )}
             </div>

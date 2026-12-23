@@ -1,5 +1,6 @@
 import { ArrowDownRight, ArrowUpRight, type LucideIcon } from "lucide-react"
 import { Card } from "@/components/ui/card"
+import { formatPercent } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { trendMeta } from "@/lib/trend"
 import type { DashboardStatItem, DashboardStatTone } from "@/types/dashboard"
@@ -47,7 +48,7 @@ export function StatCard({ stat, presentation }: StatCardProps) {
           >
             <TrendArrow className="size-3.5" aria-hidden="true" />
             {trend.tone === "positive" ? "+" : ""}
-            {stat.trendPercent}%
+            {formatPercent(stat.trendPercent)}
           </span>
         )}
         <span className="text-muted-foreground">{stat.comparison}</span>

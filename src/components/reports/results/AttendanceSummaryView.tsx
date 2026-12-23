@@ -23,7 +23,7 @@ function AttendanceTotalsRow({ counts }: { counts: Pick<AttendanceSummaryReport[
 
 export function AttendanceSummaryView({ report }: { report: AttendanceSummaryReport }) {
   const { summary } = report
-  const rate = formatPercent(summary.presentRate, 1)
+  const rate = formatPercent(summary.presentRate)
   return (
     <div className="flex flex-col gap-4">
       <ReportStatGrid
@@ -64,7 +64,7 @@ export function AttendanceSummaryView({ report }: { report: AttendanceSummaryRep
                     </td>
                     <AttendanceTotalsRow counts={row} />
                     <td className="px-4 py-3 text-right tabular-nums">{row.total}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{formatPercent(row.presentRate, 1)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatPercent(row.presentRate)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -96,7 +96,7 @@ export function AttendanceSummaryView({ report }: { report: AttendanceSummaryRep
                     <td className="px-4 py-3 whitespace-nowrap text-foreground">{formatShortDate(row.date)}</td>
                     <AttendanceTotalsRow counts={row} />
                     <td className="px-4 py-3 text-right tabular-nums">{row.total}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{formatPercent(row.presentRate, 1)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatPercent(row.presentRate)}</td>
                   </tr>
                 ))}
               </tbody>
