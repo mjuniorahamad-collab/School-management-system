@@ -49,12 +49,14 @@ export function AcademicCalendarPage() {
   const [editingDay, setEditingDay] = useState<CalendarDayDetail | null>(null)
   const [deletingDay, setDeletingDay] = useState<CalendarDayDetail | null>(null)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Pick the requested or active session once the session list loads. */
   useEffect(() => {
     if (sessionId || sessions.length === 0) return
     const requested = sessions.find((session) => session.id === requestedSessionId)
     const active = sessions.find((session) => session.status === "ACTIVE")
     setSessionId(requested?.id ?? active?.id ?? sessions[0].id)
   }, [sessionId, sessions, requestedSessionId])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const calendarQuery = useAcademicCalendar(sessionId)
   const daysQuery = useCalendarDays(sessionId)

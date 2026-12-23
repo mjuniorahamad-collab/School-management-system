@@ -44,6 +44,7 @@ function contactLine(branding: CardBranding): string {
 function CardQrImage({ value }: { value: string }) {
   const [src, setSrc] = useState<string | null>(null)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Show the placeholder while the async QR image for a new value loads. */
   useEffect(() => {
     let active = true
     setSrc(null)
@@ -58,6 +59,7 @@ function CardQrImage({ value }: { value: string }) {
       active = false
     }
   }, [value])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (!src) {
     return <div className="size-full animate-pulse rounded-[1mm] bg-muted" aria-hidden="true" />

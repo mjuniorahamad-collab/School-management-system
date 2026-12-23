@@ -86,6 +86,7 @@ export function StudentCardsPage() {
   const [previewStudentId, setPreviewStudentId] = useState<string | null>(null)
   const [printItems, setPrintItems] = useState<PrintableStudentCard[]>([])
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Keep the search input and selection in sync with URL filters. */
   useEffect(() => {
     setSearchInput(search)
   }, [search])
@@ -94,6 +95,7 @@ export function StudentCardsPage() {
   useEffect(() => {
     setSelected(new Set())
   }, [page, sessionId, classId, sectionId, search])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Printing is deferred to an animation frame so the print sheet has committed
   // to the DOM before window.print() runs.
