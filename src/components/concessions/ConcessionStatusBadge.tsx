@@ -1,5 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { formatINR } from "@/lib/format"
+import { formatINR, formatPercent } from "@/lib/format"
 import { ADJUSTMENT_STATUS_LABELS } from "@/types/concessions"
 import type { AdjustmentKind, AdjustmentStatus } from "@/types/concessions"
 
@@ -22,7 +22,7 @@ export function ConcessionStatusBadge({ status }: { status: AdjustmentStatus }) 
 /** The concession's requested value: monetary for fixed amounts, % for percentages. */
 export function ConcessionValueLabel({ kind, value }: { kind: AdjustmentKind; value: number }) {
   if (kind === "PERCENTAGE") {
-    return <span className="text-sm text-foreground tabular-nums">{value}%</span>
+    return <span className="text-sm text-foreground tabular-nums">{formatPercent(value)}</span>
   }
   return <span className="text-sm text-foreground tabular-nums">{formatINR(value)}</span>
 }

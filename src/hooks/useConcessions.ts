@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { concessionsService } from "@/services/concessionsService"
-import { formatINR } from "@/lib/format"
+import { formatINR, formatPercent } from "@/lib/format"
 import type {
   AdjustActionInput,
   AdjustmentDetail,
@@ -15,7 +15,7 @@ const INVOICES_GROUP = ["fee-invoices"] as const
 
 /** "₹5,000" for fixed amounts, "10%" for percentages. */
 function describeValue(detail: AdjustmentDetail): string {
-  return detail.kind === "PERCENTAGE" ? `${detail.value}%` : formatINR(detail.computedAmount)
+  return detail.kind === "PERCENTAGE" ? formatPercent(detail.value) : formatINR(detail.computedAmount)
 }
 
 function invalidateAfterConcessionChange(queryClient: ReturnType<typeof useQueryClient>) {

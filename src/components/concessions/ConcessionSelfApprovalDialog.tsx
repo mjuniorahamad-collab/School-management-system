@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useApproveConcession } from "@/hooks/useConcessions"
 import type { AdjustmentListItem } from "@/types/concessions"
-import { formatINR } from "@/lib/format"
+import { formatINR, formatPercent } from "@/lib/format"
 
 const REASON_MAX_LENGTH = 500
 
@@ -57,7 +57,7 @@ export function ConcessionSelfApprovalDialog({
           <DialogTitle>Approve your own request</DialogTitle>
           <DialogDescription>
             This school allows requesters to approve their own concessions. You requested this{" "}
-            {item.kind === "PERCENTAGE" ? `${item.value}%` : formatINR(item.value)} concession for{" "}
+            {item.kind === "PERCENTAGE" ? formatPercent(item.value) : formatINR(item.value)} concession for{" "}
             {item.invoice.student.fullName}, so a reason is required and will be recorded in the
             audit log alongside your name.
           </DialogDescription>

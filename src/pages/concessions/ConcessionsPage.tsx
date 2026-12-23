@@ -25,7 +25,7 @@ import {
   useRejectConcession,
   useReverseConcession,
 } from "@/hooks/useConcessions"
-import { formatFullDate, formatINR } from "@/lib/format"
+import { formatFullDate, formatINR, formatPercent } from "@/lib/format"
 import {
   availableConcessionActions,
   isSelfApprovalAllowed,
@@ -589,7 +589,7 @@ function MobileConcessionCard({
         <span className="text-muted-foreground">
           {item.kind === "FIXED_AMOUNT" ? "Fixed" : "Percentage"} ·{" "}
           <span className="text-foreground">
-            {item.kind === "PERCENTAGE" ? `${item.value}%` : formatINR(item.value)}
+            {item.kind === "PERCENTAGE" ? formatPercent(item.value) : formatINR(item.value)}
           </span>
         </span>
         <span className="font-medium text-foreground tabular-nums">{formatINR(item.computedAmount)}</span>
@@ -637,4 +637,3 @@ function ConcessionsSkeleton() {
     </div>
   )
 }
-

@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useAuth } from "@/auth/useAuth"
+import { formatPercentString } from "@/lib/format"
 import {
   gradingBandFormToPayload,
   validateGradingBandForm,
@@ -19,6 +20,10 @@ interface EditingState {
   sortOrder: number
 }
 
+function formatBandPercent(value: unknown): string {
+  return formatPercentString(value === null || value === undefined ? null : String(value))
+}
+
 const COLUMNS: Column[] = [
   {
     key: "grade",
@@ -34,7 +39,7 @@ const COLUMNS: Column[] = [
     header: "Range",
     render: (item) => (
       <span className="text-muted-foreground tabular-nums">
-        {String(item.minPercent ?? "")}% – {String(item.maxPercent ?? "")}%
+        {formatBandPercent(item.minPercent)} – {formatBandPercent(item.maxPercent)}
       </span>
     ),
   },

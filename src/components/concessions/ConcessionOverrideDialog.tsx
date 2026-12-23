@@ -12,7 +12,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useOverrideConcession } from "@/hooks/useConcessions"
-import { formatINR } from "@/lib/format"
+import { formatINR, formatPercent } from "@/lib/format"
 import type { AdjustmentListItem } from "@/types/concessions"
 
 interface ConcessionOverrideDialogProps {
@@ -69,7 +69,7 @@ function OverrideContent({
           <span className="font-medium text-foreground">{item.invoice.student.fullName}</span>
           <span className="mx-1 text-muted-foreground">·</span>
           <span className="text-muted-foreground">
-            {item.invoice.invoiceNumber} · {item.kind === "PERCENTAGE" ? `${item.value}%` : formatINR(item.value)}
+            {item.invoice.invoiceNumber} · {item.kind === "PERCENTAGE" ? formatPercent(item.value) : formatINR(item.value)}
           </span>
         </p>
         <div className="flex flex-col gap-1.5">
