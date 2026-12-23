@@ -55,7 +55,6 @@ jobs:
 
       - name: Restore script behavior
         run: |
-          chmod +x scripts/db-backup.sh scripts/db-restore.sh
           bash scripts/tests/db-restore.sh
           pwsh -NoProfile -File scripts/tests/db-restore.ps1
 
