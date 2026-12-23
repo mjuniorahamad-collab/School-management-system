@@ -29,7 +29,6 @@ describe.skipIf(!TEST_DATABASE_URL)("QR gate scans (integration)", () => {
   let sectionId = ""
   let sessionId = ""
   let studentAId = ""
-  let studentBId = ""
   let studentCId = ""
   const cardAToken = generateCardToken()
   const cardBToken = generateCardToken()
@@ -131,7 +130,7 @@ describe.skipIf(!TEST_DATABASE_URL)("QR gate scans (integration)", () => {
     }
 
     studentAId = await createStudent("Aarav Sharma", "ADM-001", "ACTIVE", cardAToken)
-    studentBId = await createStudent("Bilal Khan", "ADM-002", "INACTIVE", cardBToken)
+    await createStudent("Bilal Khan", "ADM-002", "INACTIVE", cardBToken)
     studentCId = await createStudent("Charan Das", "ADM-003", "ACTIVE", cardCToken)
 
     expect(isCardTokenFormat(cardAToken)).toBe(true)
