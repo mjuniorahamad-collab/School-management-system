@@ -45,6 +45,7 @@ export function GateDailyTimingCard({
   const [exitEnd, setExitEnd] = useState("15:00")
   const [note, setNote] = useState("")
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Sync the daily form when the effective timing for the selected date changes. */
   useEffect(() => {
     if (!effective) return
     setIsSchoolDay(effective.isSchoolDay)
@@ -55,6 +56,7 @@ export function GateDailyTimingCard({
     setExitEnd(effective.exitEnd)
     setNote(effective.note ?? "")
   }, [effective])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <section className="rounded-lg border bg-card">

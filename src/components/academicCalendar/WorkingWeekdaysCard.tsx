@@ -38,9 +38,11 @@ export function WorkingWeekdaysCard({
   const upsertMutation = useUpsertCalendar(sessionId)
   const confirmMutation = useConfirmCalendar(sessionId)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Sync local weekday edits when the loaded calendar changes. */
   useEffect(() => {
     setSelected(calendar ? calendar.workingWeekdays : DEFAULT_WEEKDAYS)
   }, [calendar])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   if (isPending) {
     return (

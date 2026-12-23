@@ -33,9 +33,11 @@ export function GateWeeklyTimingCard({
 }: GateWeeklyTimingCardProps) {
   const [days, setDays] = useState<GateWeeklyTimingDto[]>(weekly)
 
+  /* eslint-disable react-hooks/set-state-in-effect -- Sync local weekly edits when the saved weekly timing reloads. */
   useEffect(() => {
     setDays(weekly)
   }, [weekly])
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const ordered = WEEKDAY_ORDER.map(
     (dayOfWeek) => days.find((day) => day.dayOfWeek === dayOfWeek) ?? weekly.find((day) => day.dayOfWeek === dayOfWeek),
