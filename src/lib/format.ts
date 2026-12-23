@@ -97,35 +97,51 @@ const MONTHS_SHORT = [
   "Dec",
 ]
 
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+/** Parses a canonical calendar date; returns null for timestamps or invalid months. */
+function parseCalendarDate(dateOnly: string): { year: number; month: number; day: number } | null {
+  if (!DATE_ONLY_PATTERN.test(dateOnly)) return null
+  const parts = dateOnly.split("-")
+  const year = Number(parts[0])
+  const month = Number(parts[1])
+  const day = Number(parts[2])
+  if (!year || !month || !day || month < 1 || month > 12) return null
+  return { year, month, day }
+}
+
 export function formatShortDate(isoDate: string): string {
+  const calendar = parseCalendarDate(isoDate)
+  if (calendar) return `${calendar.day} ${MONTHS_SHORT[calendar.month - 1]}`
   const date = new Date(isoDate)
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`
 }
 
 export function formatDateDay(isoDate: string): string {
+  const calendar = parseCalendarDate(isoDate)
+  if (calendar) return String(calendar.day).padStart(2, "0")
   return String(new Date(isoDate).getDate()).padStart(2, "0")
 }
 
 export function formatDateMonth(isoDate: string): string {
+  const calendar = parseCalendarDate(isoDate)
+  if (calendar) return MONTHS_SHORT[calendar.month - 1]
   return MONTHS_SHORT[new Date(isoDate).getMonth()]
 }
 
 export function formatFullDate(isoDate: string): string {
   // Canonical date-only values are calendar dates, not UTC instants. Format
   // them directly so a negative UTC-offset timezone cannot shift the day back.
-  if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return formatCalendarDate(isoDate)
+  if (DATE_ONLY_PATTERN.test(isoDate)) return formatCalendarDate(isoDate)
   const date = new Date(isoDate)
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`
 }
 
 /** Formats a canonical `YYYY-MM-DD` date without local-timezone day shift. */
 export function formatCalendarDate(dateOnly: string): string {
-  const parts = dateOnly.split("-")
-  const year = Number(parts[0])
-  const month = Number(parts[1])
-  const day = Number(parts[2])
-  if (!year || !month || !day || month < 1 || month > 12) return dateOnly
-  return `${day} ${MONTHS_SHORT[month - 1]} ${year}`
+  const calendar = parseCalendarDate(dateOnly)
+  if (!calendar) return dateOnly
+  return `${calendar.day} ${MONTHS_SHORT[calendar.month - 1]} ${calendar.year}`
 }
 
 export function formatTime(timeLabel: string): string {
@@ -162,7 +178,7 @@ export function getInitials(name: string): string {
  * figure, and does not touch the payment. The value passed in is the value the
  * server returned and that `formatINR` already prints; this only spells it out.
  *
- * Indian numbering (lakh/crore) because this is the target market of the school
+ * Indian numbering (lakh/crore) because that is the target market of the school
  * fee documents these appear on.
  *
  * The currency label follows the same tenant currency setting as `formatINR`.
