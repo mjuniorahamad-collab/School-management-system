@@ -142,9 +142,11 @@ describe("describeReportCardGeneration", () => {
 })
 
 describe("formatting frozen values", () => {
-  it("renders the server decimal verbatim with a percent suffix", () => {
-    expect(formatReportCardPercentage("82.50")).toBe("82.50%")
-    expect(formatReportCardPercentage("100.00")).toBe("100.00%")
+  it("trims trailing zeros from frozen percentages without losing real decimals", () => {
+    expect(formatReportCardPercentage("82.50")).toBe("82.5%")
+    expect(formatReportCardPercentage("100.00")).toBe("100%")
+    expect(formatReportCardPercentage("73.33")).toBe("73.33%")
+    expect(formatReportCardPercentage("80")).toBe("80%")
   })
 
   it("uses an em-dash for missing values without inventing a number", () => {

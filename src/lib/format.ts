@@ -78,11 +78,24 @@ export function formatINRCompact(value: number): string {
   return getFormatter(true).format(value)
 }
 
+function trimTrailingDecimalZeros(formatted: string): string {
+  // Drop meaningless trailing zeros (80.0 → 80) while keeping real precision.
+  return formatted.includes(".") ? formatted.replace(/\.?0+$/, "") : formatted
+}
+
 export function formatPercent(value: number, fractionDigits = 0): string {
-  const formatted = value.toFixed(fractionDigits)
-  // Drop meaningless trailing zeros (80.0% → 80%) while keeping real precision.
-  const trimmed = formatted.includes(".") ? formatted.replace(/\.?0+$/, "") : formatted
-  return `${trimmed}%`
+  return `${trimTrailingDecimalZeros(value.toFixed(fractionDigits))}%`
+}
+
+/**
+ * Formats a server decimal percentage string with at most two decimal places
+ * and no meaningless trailing zeros. Missing values render as an em-dash.
+ */
+export function formatPercentString(value: string | null | undefined): string {
+  if (value === null || value === undefined || value.trim() === "") return "—"
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric)) return `${value}%`
+  return formatPercent(numeric, 2)
 }
 
 const MONTHS_SHORT = [

@@ -9,6 +9,7 @@
 // Every helper degrades to a safe fallback and never invents a value or surfaces
 // a raw id as a friendly label.
 
+import { formatPercentString } from "@/lib/format"
 import type { ReportCardStatus } from "@/types/reportCard"
 
 /** The minimal shape of a reference row used for id-to-name resolution. */
@@ -136,13 +137,12 @@ export function describeReportCardGeneration(
 }
 
 /**
- * Formats a server decimal percentage string for display. The value is rendered
- * verbatim (it is already the canonical frozen value) with a `%` suffix — it is
- * never re-rounded or recomputed here.
+ * Formats a frozen server decimal percentage string for display. The value is
+ * never recomputed; only meaningless trailing zeros are trimmed (82.50 → 82.5%,
+ * 100.00 → 100%) using the shared percentage formatter.
  */
 export function formatReportCardPercentage(value: string | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "—"
-  return `${value}%`
+  return formatPercentString(value)
 }
 
 export function formatReportCardCount(value: number | null | undefined): string {
