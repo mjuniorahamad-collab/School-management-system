@@ -111,6 +111,9 @@ export function formatDateMonth(isoDate: string): string {
 }
 
 export function formatFullDate(isoDate: string): string {
+  // Canonical date-only values are calendar dates, not UTC instants. Format
+  // them directly so a negative UTC-offset timezone cannot shift the day back.
+  if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return formatCalendarDate(isoDate)
   const date = new Date(isoDate)
   return `${date.getDate()} ${MONTHS_SHORT[date.getMonth()]} ${date.getFullYear()}`
 }
@@ -159,7 +162,7 @@ export function getInitials(name: string): string {
  * figure, and does not touch the payment. The value passed in is the value the
  * server returned and that `formatINR` already prints; this only spells it out.
  *
- * Indian numbering (lakh/crore) because that is the target market of the school
+ * Indian numbering (lakh/crore) because this is the target market of the school
  * fee documents these appear on.
  *
  * The currency label follows the same tenant currency setting as `formatINR`.
