@@ -138,7 +138,7 @@ reset_case() {
 
 run_backup() {
   set +e
-  OUTPUT="$("$BACKUP" 2>&1)"
+  OUTPUT="$(bash "$BACKUP" 2>&1)"
   STATUS=$?
   set -e
 }
