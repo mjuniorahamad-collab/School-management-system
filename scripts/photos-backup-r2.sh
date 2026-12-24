@@ -31,7 +31,10 @@
 # updated_at/size differs from the previous index. Unchanged objects are not
 # downloaded. Deleted or replaced versions are copied (server-side) to trash/
 # before the active backup changes; R2 lifecycle removes trash/ after 30 days.
-# The index is replaced only after every upload and trash move succeeds.
+# The script also lists R2 active objects: if an unchanged photo's encrypted
+# copy or checksum is missing, it is re-uploaded directly (healed) without a
+# trash copy. The index is replaced only after every upload and trash move
+# succeeds.
 #
 # Secrets are passed only to child processes or a private curl config file, and
 # are never printed. Plaintext photo bytes exist only in a private temp dir and
@@ -189,14 +192,52 @@ else
   printf '{"version":1,"objects":{}}\n' > "$PREV_INDEX"
 fi
 
+R2_KEYS_FILE="$WORK/r2-objects.txt"
+: > "$R2_KEYS_FILE"
+continuation=""
+while :; do
+  R2_LIST_FILE="$WORK/r2-list.json"
+  if [ -n "$continuation" ]; then
+    aws_r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "photos/objects/" \
+      --continuation-token "$continuation" > "$R2_LIST_FILE" \
+      || fail "could not list existing R2 photo backups"
+  else
+    aws_r2 s3api list-objects-v2 --bucket "$R2_BUCKET" --prefix "photos/objects/" \
+      > "$R2_LIST_FILE" \
+      || fail "could not list existing R2 photo backups"
+  fi
+  continuation="$(python3 - "$R2_LIST_FILE" "$R2_KEYS_FILE" <<'PY'
+import json
+import sys
+
+path, keys_path = sys.argv[1], sys.argv[2]
+try:
+    with open(path, encoding="utf-8") as fh:
+        data = json.load(fh)
+except Exception:
+    raise SystemExit(1)
+if not isinstance(data, dict):
+    raise SystemExit(1)
+with open(keys_path, "a", encoding="utf-8") as out:
+    for obj in data.get("Contents") or []:
+        key = obj.get("Key") if isinstance(obj, dict) else None
+        if key:
+            out.write(str(key) + "\n")
+print(data.get("NextContinuationToken") or "", end="")
+PY
+)" || fail "could not parse the R2 photo listing"
+  [ -n "$continuation" ] || break
+done
+sort -u "$R2_KEYS_FILE" -o "$R2_KEYS_FILE"
+
 PLAN_FILE="$WORK/plan.tsv"
 NEW_INDEX="$WORK/new-index.json"
-STAMP="$STAMP" python3 - "$OBJECTS_FILE" "$PREV_INDEX" "$NEW_INDEX" > "$PLAN_FILE" <<'PY'
+STAMP="$STAMP" python3 - "$OBJECTS_FILE" "$PREV_INDEX" "$R2_KEYS_FILE" "$NEW_INDEX" > "$PLAN_FILE" <<'PY'
 import json
 import os
 import sys
 
-objects_file, prev_file, new_file = sys.argv[1], sys.argv[2], sys.argv[3]
+objects_file, prev_file, r2_keys_file, new_file = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
 
 current = {}
 try:
@@ -221,6 +262,13 @@ except Exception:
     print("ERROR\tprevious backup index is invalid JSON")
     raise SystemExit(0)
 
+try:
+    with open(r2_keys_file, encoding="utf-8") as fh:
+        r2_keys = {line.strip() for line in fh if line.strip()}
+except Exception:
+    print("ERROR\tcould not read the R2 object listing")
+    raise SystemExit(0)
+
 if not current and prev:
     print(f"ERROR\tsource listing returned 0 photos while the backup index has {len(prev)}; refusing to trash every backup")
     raise SystemExit(0)
@@ -228,12 +276,23 @@ if not current and prev:
 for path in sorted(current):
     cur = current[path]
     old = prev.get(path)
-    if isinstance(old, dict) \
+    rel = path[len("photos/"):]
+    active_key = f"photos/objects/{rel}.age"
+    checksum_key = active_key + ".sha256"
+    active_healthy = active_key in r2_keys and checksum_key in r2_keys
+    unchanged = isinstance(old, dict) \
         and str(old.get("updatedAt", "")) == str(cur["updatedAt"]) \
-        and str(old.get("size", "")) == str(cur["size"]):
+        and str(old.get("size", "")) == str(cur["size"])
+    if unchanged and active_healthy:
         continue
-    action = "REPLACE" if path in prev else "UPLOAD"
-    print(f"{action}\t{path}")
+    if unchanged:
+        # The index says this photo was backed up, but the R2 active copy or
+        # checksum is missing. Re-upload it directly without creating trash.
+        print(f"HEAL\t{path}")
+    elif path in prev:
+        print(f"REPLACE\t{path}")
+    else:
+        print(f"UPLOAD\t{path}")
 
 for path in sorted(prev):
     if path not in current:
@@ -281,28 +340,39 @@ backup_photo() {
     || fail "checksum upload failed: $path"
 }
 
+copy_if_present() {
+  local src_key="$1" dst_key="$2"
+  if aws_r2 s3api head-object --bucket "$R2_BUCKET" --key "$src_key" >/dev/null 2>&1; then
+    aws_r2 s3 cp "s3://$R2_BUCKET/$src_key" "s3://$R2_BUCKET/$dst_key" --only-show-errors \
+      || fail "could not copy the old backup to trash: $src_key"
+  fi
+}
+
 copy_to_trash() {
   local path="$1"
   local rel="${path#photos/}"
-  aws_r2 s3 cp "s3://$R2_BUCKET/photos/objects/$rel.age" \
-    "s3://$R2_BUCKET/photos/trash/$STAMP/$rel.age" --only-show-errors \
-    || fail "could not move the old backup to trash: $path"
-  aws_r2 s3 cp "s3://$R2_BUCKET/photos/objects/$rel.age.sha256" \
-    "s3://$R2_BUCKET/photos/trash/$STAMP/$rel.age.sha256" --only-show-errors \
-    || fail "could not move the old checksum to trash: $path"
+  copy_if_present "photos/objects/$rel.age" "photos/trash/$STAMP/$rel.age"
+  copy_if_present "photos/objects/$rel.age.sha256" "photos/trash/$STAMP/$rel.age.sha256"
+}
+
+remove_if_present() {
+  local key="$1"
+  if aws_r2 s3api head-object --bucket "$R2_BUCKET" --key "$key" >/dev/null 2>&1; then
+    aws_r2 s3 rm "s3://$R2_BUCKET/$key" --only-show-errors \
+      || fail "could not remove the active backup: $key"
+  fi
 }
 
 remove_active() {
   local path="$1"
   local rel="${path#photos/}"
-  aws_r2 s3 rm "s3://$R2_BUCKET/photos/objects/$rel.age" --only-show-errors \
-    || fail "could not remove the active backup: $path"
-  aws_r2 s3 rm "s3://$R2_BUCKET/photos/objects/$rel.age.sha256" --only-show-errors \
-    || fail "could not remove the active checksum: $path"
+  remove_if_present "photos/objects/$rel.age"
+  remove_if_present "photos/objects/$rel.age.sha256"
 }
 
 NEW_COUNT=0
 REPLACE_COUNT=0
+HEAL_COUNT=0
 DELETE_COUNT=0
 
 while IFS=$'\t' read -r action path; do
@@ -316,6 +386,10 @@ while IFS=$'\t' read -r action path; do
       copy_to_trash "$path"
       backup_photo "$path"
       REPLACE_COUNT=$((REPLACE_COUNT + 1))
+      ;;
+    HEAL)
+      backup_photo "$path"
+      HEAL_COUNT=$((HEAL_COUNT + 1))
       ;;
     DELETE)
       copy_to_trash "$path"
@@ -333,8 +407,9 @@ aws_r2 s3 cp "$NEW_INDEX" "s3://$R2_BUCKET/$INDEX_KEY" \
   || fail "could not upload the backup index"
 
 TOTAL_COUNT="$(wc -l < "$OBJECTS_FILE")"
-UNCHANGED_COUNT=$((TOTAL_COUNT - NEW_COUNT - REPLACE_COUNT))
+UNCHANGED_COUNT=$((TOTAL_COUNT - NEW_COUNT - REPLACE_COUNT - HEAL_COUNT))
 
-echo "Photos scanned: $TOTAL_COUNT (new: $NEW_COUNT, updated: $REPLACE_COUNT, deleted: $DELETE_COUNT, unchanged: $UNCHANGED_COUNT)"
+echo "Photos scanned: $TOTAL_COUNT (new: $NEW_COUNT, updated: $REPLACE_COUNT, healed: $HEAL_COUNT, deleted: $DELETE_COUNT, unchanged: $UNCHANGED_COUNT)"
 echo "Photos moved to trash: $((REPLACE_COUNT + DELETE_COUNT))"
+echo "Photos healed from missing R2 objects: $HEAL_COUNT"
 echo "Backup index updated: s3://$R2_BUCKET/$INDEX_KEY"
