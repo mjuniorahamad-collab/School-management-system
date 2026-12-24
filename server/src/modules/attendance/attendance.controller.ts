@@ -23,13 +23,13 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listAttendanceRecordsHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listAttendanceQuerySchema, req.query, "Invalid attendance query")
-  const { school } = requireAuth(req)
-  res.json(ok(await attendanceService.listAttendanceRecords(query, school.id)))
+  const auth = requireAuth(req)
+  res.json(ok(await attendanceService.listAttendanceRecords(query, auth.school.id, auth)))
 }
 
 export const getAttendanceRecordHandler: RequestHandler = async (req, res) => {
-  const { school } = requireAuth(req)
-  res.json(ok(await attendanceService.getAttendanceRecordById(routeParam(req.params.id), school.id)))
+  const auth = requireAuth(req)
+  res.json(ok(await attendanceService.getAttendanceRecordById(routeParam(req.params.id), auth.school.id, auth)))
 }
 
 export const markAttendanceHandler: RequestHandler = async (req, res) => {
@@ -70,5 +70,5 @@ export const deleteAttendanceRecordHandler: RequestHandler = async (req, res) =>
 export const getAttendanceSummaryHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(attendanceSummaryQuerySchema, req.query, "Invalid attendance summary query")
   const auth = requireAuth(req)
-  res.json(ok(await attendanceService.getAttendanceSummary(query, auth.school.id)))
+  res.json(ok(await attendanceService.getAttendanceSummary(query, auth.school.id, auth)))
 }

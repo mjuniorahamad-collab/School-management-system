@@ -17,13 +17,13 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listRegistersHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listRegistersQuerySchema, req.query, "Invalid attendance register query")
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await attendanceRegisterService.listRegisters(query, schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await attendanceRegisterService.listRegisters(query, auth.school.id, auth)))
 }
 
 export const getRegisterHandler: RequestHandler = async (req, res) => {
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await attendanceRegisterService.getRegisterById(routeParam(req.params.id), schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await attendanceRegisterService.getRegisterById(routeParam(req.params.id), auth.school.id, auth)))
 }
 
 export const openRegisterHandler: RequestHandler = async (req, res) => {
