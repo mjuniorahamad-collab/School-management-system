@@ -100,7 +100,7 @@ export async function getTeacherById(id: string, schoolId: string): Promise<Teac
 
 export async function getTeacherMeta(schoolId: string): Promise<TeacherMeta> {
   const prisma = await requirePrisma()
-  const [subjects, classes] = await prisma.$transaction([
+  const [subjects, classes, memberships, linkedTeachers] = await prisma.$transaction([
     prisma.subject.findMany({
       where: { schoolId },
       select: { id: true, code: true, name: true },
@@ -115,8 +115,28 @@ export async function getTeacherMeta(schoolId: string): Promise<TeacherMeta> {
       },
       orderBy: { name: "asc" },
     }),
+    prisma.tenantMembership.findMany({
+      where: { schoolId, status: "ACTIVE", role: { name: ROLE_NAMES.TEACHER } },
+      select: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { user: { name: "asc" } },
+    }),
+    prisma.teacher.findMany({
+      where: { schoolId, userId: { not: null } },
+      select: { id: true, userId: true },
+    }),
   ])
-  return { subjects, classes }
+
+  const linkedByUser = new Map(linkedTeachers.map((teacher) => [teacher.userId, teacher.id]))
+  return {
+    subjects,
+    classes,
+    teacherUsers: memberships.map((membership) => ({
+      id: membership.user.id,
+      name: membership.user.name,
+      email: membership.user.email,
+      linkedTeacherId: linkedByUser.get(membership.user.id) ?? null,
+    })),
+  }
 }
 
 export async function createTeacher(

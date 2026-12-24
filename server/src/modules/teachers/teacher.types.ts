@@ -19,6 +19,7 @@ export interface TeacherListItem {
   createdAt: string
   updatedAt: string
   photoUrl: string | null
+  userId: string | null
 }
 
 export interface TeacherSubjectAssignment {
@@ -65,9 +66,17 @@ export interface TeacherMetaClass {
   sections: TeacherMetaClassSection[]
 }
 
+export interface TeacherMetaUser {
+  id: string
+  name: string
+  email: string
+  linkedTeacherId: string | null
+}
+
 export interface TeacherMeta {
   subjects: TeacherMetaSubject[]
   classes: TeacherMetaClass[]
+  teacherUsers: TeacherMetaUser[]
 }
 
 export interface TeacherFormPayload {

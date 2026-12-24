@@ -74,5 +74,6 @@ export function mapTeacherListItem(row: TeacherListItemRow): TeacherListItem {
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     photoUrl: row.photoUrl,
+    userId: row.userId,
   }
 }
