@@ -1,0 +1,148 @@
+import {
+  Award,
+  Bell,
+  CalendarClock,
+  CalendarDays,
+  CalendarCheck2,
+  ClipboardCheck,
+  ClipboardList,
+  Library,
+  LayoutDashboard,
+  Megaphone,
+  MessageSquare,
+  NotebookPen,
+  Users,
+} from "lucide-react"
+
+import type { NavItem } from "@/types"
+
+export interface TeacherNavSection {
+  id: string
+  label: string
+  items: NavItem[]
+}
+
+/**
+ * Teacher Portal navigation. Every path lives under `/teacher` so the portal
+ * never links into the admin dashboard. Items are still permission-filtered —
+ * the backend remains the authority.
+ */
+export const teacherNavigationSections: TeacherNavSection[] = [
+  {
+    id: "overview",
+    label: "Overview",
+    items: [
+      { path: "/teacher", label: "Home", icon: LayoutDashboard, keywords: ["teacher", "home"] },
+    ],
+  },
+  {
+    id: "teaching",
+    label: "Teaching",
+    items: [
+      {
+        path: "/teacher/timetable",
+        label: "Timetable",
+        icon: CalendarClock,
+        requiredPermission: "timetable:view",
+      },
+      {
+        path: "/teacher/attendance",
+        label: "Attendance",
+        icon: CalendarCheck2,
+        requiredPermission: "attendance:view",
+      },
+      {
+        path: "/teacher/homework",
+        label: "Homework",
+        icon: NotebookPen,
+        requiredPermission: "homework:view",
+      },
+      {
+        path: "/teacher/assignments",
+        label: "Assignments",
+        icon: ClipboardList,
+        requiredPermission: "assignments:view",
+      },
+      {
+        path: "/teacher/exams",
+        label: "Exams",
+        icon: ClipboardCheck,
+        requiredPermission: "exams:view",
+      },
+      {
+        path: "/teacher/results",
+        label: "Results",
+        icon: Award,
+        requiredPermission: "results:view",
+      },
+    ],
+  },
+  {
+    id: "students",
+    label: "Students",
+    items: [
+      {
+        path: "/teacher/students",
+        label: "Students",
+        icon: Users,
+        requiredPermission: "students:view",
+      },
+    ],
+  },
+  {
+    id: "school",
+    label: "School",
+    items: [
+      {
+        path: "/teacher/notices",
+        label: "Notices",
+        icon: Megaphone,
+        requiredPermission: "notices:view",
+      },
+      {
+        path: "/teacher/events",
+        label: "Events",
+        icon: CalendarDays,
+        requiredPermission: "events:view",
+      },
+      {
+        path: "/teacher/library",
+        label: "Library",
+        icon: Library,
+        requiredPermission: "library:view",
+      },
+    ],
+  },
+  {
+    id: "communication",
+    label: "Communication",
+    items: [
+      {
+        path: "/teacher/messages",
+        label: "Messages",
+        icon: MessageSquare,
+        requiredPermission: "messages:view",
+      },
+      {
+        path: "/teacher/notifications",
+        label: "Notifications",
+        icon: Bell,
+        requiredPermission: "notifications:view",
+      },
+    ],
+  },
+]
+
+export function getAllTeacherNavItems(): NavItem[] {
+  return teacherNavigationSections.flatMap((section) => section.items)
+}
+
+export function findTeacherNavItem(pathname: string): NavItem | undefined {
+  const items = getAllTeacherNavItems()
+  return (
+    items.find((item) => item.path === pathname) ??
+    items
+      .filter((item) => pathname.startsWith(`${item.path}/`))
+      .sort((a, b) => b.path.length - a.path.length)[0]
+  )
+}

@@ -7,6 +7,9 @@ import { NotFoundPage } from "@/pages/NotFoundPage"
 import { useAuth } from "@/auth/useAuth"
 import { defaultLandingPath } from "@/auth/routing"
 import { ProtectedRoute } from "@/routes/ProtectedRoute"
+import { AdminRoute } from "@/routes/AdminRoute"
+import { TeacherRoute } from "@/routes/TeacherRoute"
+import { TeacherShell } from "@/components/layout/TeacherShell"
 
 /** Redirects the app root to the role-appropriate landing page. */
 function LandingRedirect() {
@@ -110,7 +113,7 @@ const ConcessionsPage = lazy(() =>
 )
 const UsersPage = lazy(() => import("@/pages/users").then((m) => ({ default: m.UsersPage })))
 const AuditLogsPage = lazy(() =>
-  import("@/pages/auditLogs").then((m) => ({ default: m.AuditLogsPage })),
+  import("@/pages/auditLogs/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage })),
 )
 const MessagesPage = lazy(() =>
   import("@/pages/messages").then((m) => ({ default: m.MessagesPage })),
@@ -139,6 +142,14 @@ const PortalLinksPage = lazy(() =>
 const ActivatePortalPage = lazy(() =>
   import("@/pages/portal/ActivatePortalPage").then((m) => ({ default: m.ActivatePortalPage })),
 )
+const TeacherHomePage = lazy(() =>
+  import("@/pages/teacher/TeacherHomePage").then((m) => ({ default: m.TeacherHomePage })),
+)
+const TeacherPlaceholderPage = lazy(() =>
+  import("@/pages/teacher/TeacherPlaceholderPage").then((m) => ({
+    default: m.TeacherPlaceholderPage,
+  })),
+)
 
 const DASHBOARD_PATH = "/dashboard"
 
@@ -164,9 +175,36 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: "/teacher",
     element: (
       <ProtectedRoute>
-        <AppShell />
+        <TeacherRoute>
+          <TeacherShell />
+        </TeacherRoute>
+      </ProtectedRoute>
+    ),
+    children: [
+      { index: true, element: <TeacherHomePage /> },
+      { path: "timetable", element: <TeacherPlaceholderPage /> },
+      { path: "attendance", element: <TeacherPlaceholderPage /> },
+      { path: "homework", element: <TeacherPlaceholderPage /> },
+      { path: "assignments", element: <TeacherPlaceholderPage /> },
+      { path: "exams", element: <TeacherPlaceholderPage /> },
+      { path: "results", element: <TeacherPlaceholderPage /> },
+      { path: "students", element: <TeacherPlaceholderPage /> },
+      { path: "notices", element: <TeacherPlaceholderPage /> },
+      { path: "events", element: <TeacherPlaceholderPage /> },
+      { path: "library", element: <TeacherPlaceholderPage /> },
+      { path: "messages", element: <TeacherPlaceholderPage /> },
+      { path: "notifications", element: <TeacherPlaceholderPage /> },
+    ],
+  },
+  {
+    element: (
+      <ProtectedRoute>
+        <AdminRoute>
+          <AppShell />
+        </AdminRoute>
       </ProtectedRoute>
     ),
     children: [
