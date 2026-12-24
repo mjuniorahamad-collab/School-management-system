@@ -311,6 +311,67 @@ After a deploy, restore, config change, or container rebuild:
    route (e.g. `/dashboard`) falls back to `index.html`.
 7. `X-Request-Id` is present on every response.
 
+## Automated production backup (Phase 1)
+
+A GitHub Actions workflow (`.github/workflows/db-backup.yml`) runs every day at
+21:00 UTC (02:00 PKT) and can also be started manually (`workflow_dispatch`).
+It runs `scripts/db-backup-r2.sh`, which:
+
+1. Runs `pg_dump` in custom format.
+2. Encrypts the dump with `age` using the production public key.
+3. Writes a SHA-256 checksum file for the encrypted dump.
+4. Uploads both files to a private Cloudflare R2 bucket.
+5. On Sunday (UTC) copies the backup to `weekly/`; on the 1st (UTC) copies it
+   to `monthly/`. This uses only free R2 storage and does not require a paid
+   Supabase plan.
+
+The unencrypted dump exists only in a private temporary directory during the
+job and is deleted right after encryption. GitHub sends the normal workflow
+failure notification if a run fails; enable workflow notifications on the
+repository to receive them.
+
+### One-time setup
+
+1. Create a private Cloudflare R2 bucket (for example `sms-prod-backups`). Do
+   not enable public access.
+2. Create an R2 API token with Object Read & Write access limited to that
+   bucket. Note the Access Key ID, Secret Access Key, and the Cloudflare
+   Account ID.
+3. Add R2 lifecycle rules on the bucket:
+   - prefix `db/`: delete objects after 14 days;
+   - prefix `weekly/`: delete objects after 60 days;
+   - prefix `monthly/`: delete objects after 190 days.
+4. Generate an `age` key pair on a trusted machine:
+   `age-keygen -o age-production-key.txt`.
+   Add the public key (`age1...`) as `AGE_PUBLIC_KEY`. Keep the private key in
+   a password manager or offline storage for restore; never commit it.
+5. Add these GitHub repository secrets (Settings -> Secrets and variables ->
+   Actions):
+   - `PRODUCTION_DATABASE_URL` - Supabase session pooler URL (port `5432`,
+     IPv4 reachable) with `sslmode=require` if required by the pooler;
+   - `AGE_PUBLIC_KEY` - the age public key;
+   - `R2_ACCOUNT_ID`;
+   - `R2_ACCESS_KEY_ID`;
+   - `R2_SECRET_ACCESS_KEY`;
+   - `R2_BUCKET`.
+6. Start the workflow once with `workflow_dispatch` and confirm the encrypted
+   dump and `.sha256` file exist under `db/` in the bucket.
+
+### Restore check (manual, until the automated test in Phase 3)
+
+Download the `.dump.age` and `.dump.age.sha256` files, then:
+
+```sh
+sha256sum -c school-management-<db>-<timestamp>.dump.age.sha256
+age --decrypt -i age-production-key.txt \
+  --output restore.dump school-management-<db>-<timestamp>.dump.age
+pg_restore --clean --if-exists --no-owner --no-privileges \
+  --host <host> --port <port> --username <user> --dbname <scratch-db> restore.dump
+```
+
+Never restore a production dump directly over the production database. Use a
+scratch database for the check.
+
 ## Security notes
 
 - Dumps contain the full database (PII included). Encrypt at rest, restrict

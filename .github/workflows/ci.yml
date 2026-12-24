@@ -58,6 +58,9 @@ jobs:
           bash scripts/tests/db-restore.sh
           pwsh -NoProfile -File scripts/tests/db-restore.ps1
 
+      - name: Backup script behavior
+        run: bash scripts/tests/db-backup-r2.sh
+
       - name: Test (DB-free)
         run: npm test
         env:
