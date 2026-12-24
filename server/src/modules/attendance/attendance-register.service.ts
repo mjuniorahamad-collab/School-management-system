@@ -12,6 +12,11 @@ import {
   deriveScopeKey,
 } from "./attendance-register.rules.js"
 import type { ListRegistersQuery, OpenRegisterInput } from "./attendance-register.schema.js"
+import {
+  assertScopeCovers,
+  attendanceRegisterScopeWhere,
+  resolveAttendanceScope,
+} from "./attendance.scope.js"
 import type {
   AttendanceRegisterDetail,
   AttendanceRegisterListResult,
@@ -141,9 +146,12 @@ async function findRegisterRow(
 export async function listRegisters(
   query: ListRegistersQuery,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<AttendanceRegisterListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
   const where: Prisma.AttendanceRegisterWhereInput = { schoolId }
+  if (scope) where.AND = [attendanceRegisterScopeWhere(scope)]
   if (query.academicSessionId) where.academicSessionId = query.academicSessionId
   if (query.classId) where.classId = query.classId
   if (query.sectionId) where.sectionId = query.sectionId
@@ -165,9 +173,13 @@ export async function listRegisters(
 export async function getRegisterById(
   id: string,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<AttendanceRegisterDetail> {
   const prisma = await requirePrisma()
-  return toRegisterDetail(await findRegisterRow(prisma, id, schoolId))
+  const scope = await resolveAttendanceScope(prisma, actor)
+  const row = await findRegisterRow(prisma, id, schoolId)
+  assertScopeCovers(scope, row.classId, row.sectionId)
+  return toRegisterDetail(row)
 }
 
 /**
@@ -185,6 +197,8 @@ export async function openRegister(
   const date = toDateOnly(input.date)
   const sectionId = input.sectionId ?? null
   const scopeKey = deriveScopeKey(sectionId)
+  const attendanceScope = await resolveAttendanceScope(prisma, actor)
+  assertScopeCovers(attendanceScope, input.classId, sectionId)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
   await assertScope(prisma, schoolId, input.academicSessionId, input.classId, sectionId)
 
@@ -253,6 +267,8 @@ export async function submitRegister(
 ): Promise<AttendanceRegisterDetail> {
   const prisma = await requirePrisma()
   const existing = await findRegisterRow(prisma, id, schoolId)
+  const scope = await resolveAttendanceScope(prisma, actor)
+  assertScopeCovers(scope, existing.classId, existing.sectionId)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
 
   const row = await prisma.$transaction(async (tx) => {
@@ -292,6 +308,8 @@ export async function verifyRegister(
 ): Promise<AttendanceRegisterDetail> {
   const prisma = await requirePrisma()
   const existing = await findRegisterRow(prisma, id, schoolId)
+  const scope = await resolveAttendanceScope(prisma, actor)
+  assertScopeCovers(scope, existing.classId, existing.sectionId)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
 
   const row = await prisma.$transaction(async (tx) => {
