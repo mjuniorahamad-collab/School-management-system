@@ -61,6 +61,9 @@ jobs:
       - name: Backup script behavior
         run: bash scripts/tests/db-backup-r2.sh
 
+      - name: Photo backup script behavior
+        run: bash scripts/tests/photos-backup-r2.sh
+
       - name: Test (DB-free)
         run: npm test
         env:

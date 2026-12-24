@@ -340,7 +340,8 @@ repository to receive them.
 3. Add R2 lifecycle rules on the bucket:
    - prefix `db/`: delete objects after 14 days;
    - prefix `weekly/`: delete objects after 60 days;
-   - prefix `monthly/`: delete objects after 190 days.
+   - prefix `monthly/`: delete objects after 190 days;
+   - prefix `photos/trash/`: delete objects after 30 days (Phase 2).
 4. Generate an `age` key pair on a trusted machine:
    `age-keygen -o age-production-key.txt`.
    Add the public key (`age1...`) as `AGE_PUBLIC_KEY`. Keep the private key in
@@ -371,6 +372,67 @@ pg_restore --clean --if-exists --no-owner --no-privileges \
 
 Never restore a production dump directly over the production database. Use a
 scratch database for the check.
+
+## Automated production photo backup (Phase 2)
+
+A second GitHub Actions workflow (`.github/workflows/photos-backup.yml`) runs
+weekly on Sunday at 22:00 UTC (Monday 03:00 PKT) and can also be started
+manually (`workflow_dispatch`). It runs `scripts/photos-backup-r2.sh` against
+the private Supabase Storage bucket and stores backups in the same R2 bucket
+as the database backups, using the same `age` public key.
+
+It is incremental. Each run lists the `photos/` folder in Supabase Storage,
+compares every object's `updated_at` and `size` with the previous index, and
+downloads only new or changed photos. Unchanged photos are skipped.
+
+Bucket layout on R2:
+
+- `photos/objects/<path without photos/>.age` - encrypted current photo;
+- `photos/objects/<path without photos/>.age.sha256` - SHA-256 checksum of
+  that encrypted file;
+- `photos/trash/<UTC run stamp>/<...>.age(.sha256)` - deleted or replaced
+  versions, removed after 30 days by the R2 lifecycle rule;
+- `photos/state/index.json` - the incremental index (object keys, timestamps
+  and sizes only; it contains no photo bytes).
+
+Active photo backups do not expire while the source photo exists. Deleted or
+replaced versions stay in `photos/trash/` for 30 days, matching the photo
+retention decision. The index is replaced only after every upload and trash
+copy succeeds. A partial failed run therefore retries the missing photos on
+the next run. If the source listing returns zero photos while the index is not
+empty, the script stops instead of trashing every backup.
+
+### Setup
+
+1. Add the `photos/trash/`: 30 days lifecycle rule to the R2 bucket (see the
+   one-time setup above).
+2. Add these three GitHub repository secrets in addition to the Phase 1
+   secrets:
+   - `SUPABASE_STORAGE_URL` - `https://<project-ref>.supabase.co/storage/v1`;
+   - `SUPABASE_SERVICE_ROLE_KEY` - server-side service_role key (never commit
+     or share it);
+   - `SUPABASE_BUCKET` - name of the private Supabase Storage bucket.
+3. Start the workflow once with `workflow_dispatch` and check that the R2
+   bucket now has `photos/objects/...`, checksums and
+   `photos/state/index.json`.
+
+### Restore check
+
+Download the encrypted object and its checksum (relative path comes from
+`photos/state/index.json`, with the leading `photos/` removed):
+
+```sh
+aws s3 cp s3://<bucket>/photos/objects/<relative>.age ./<basename>.age \
+  --endpoint-url https://<account-id>.r2.cloudflarestorage.com
+aws s3 cp s3://<bucket>/photos/objects/<relative>.age.sha256 ./<basename>.age.sha256 \
+  --endpoint-url https://<account-id>.r2.cloudflarestorage.com
+sha256sum -c <basename>.age.sha256
+age --decrypt -i age-production-key.txt -o photo.jpg <basename>.age
+```
+
+Use the exact basename of the `.age` file when saving it, because the checksum
+file refers to that name. Deleted or replaced photos are restored the same way
+from `photos/trash/<run stamp>/...`.
 
 ## Security notes
 
