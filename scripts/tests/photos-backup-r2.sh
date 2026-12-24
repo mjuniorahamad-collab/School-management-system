@@ -79,9 +79,10 @@ esac
 EOF
 
 # The aws stub is a Python script for reliable argument handling across
-# s3api head-object, s3 cp (local and server-side) and s3 rm.
+# s3api head-object, s3api list-objects-v2, s3 cp (local and server-side) and s3 rm.
 cat > "$FAKE_BIN/aws" <<'EOF'
 #!/usr/bin/env python3
+import json
 import os
 import shutil
 import sys
@@ -121,7 +122,40 @@ def s3_target(uri):
 if not clean:
     fail("no command")
 if clean[0] == "s3api":
-    if len(clean) < 2 or clean[1] != "head-object":
+    if len(clean) < 2:
+        fail("missing s3api command")
+    if clean[1] == "list-objects-v2":
+        bucket = ""
+        prefix = ""
+        token = ""
+        rest = clean[2:]
+        j = 0
+        while j < len(rest):
+            if rest[j] == "--bucket":
+                bucket = rest[j + 1]
+                j += 2
+            elif rest[j] == "--prefix":
+                prefix = rest[j + 1]
+                j += 2
+            elif rest[j] == "--continuation-token":
+                token = rest[j + 1]
+                j += 2
+            else:
+                j += 1
+        if not bucket:
+            fail("list-objects-v2 requires bucket")
+        keys = []
+        if not token:
+            base = os.path.join(root, bucket)
+            if os.path.isdir(base):
+                for dirpath, _dirnames, filenames in os.walk(base):
+                    for filename in filenames:
+                        rel = os.path.relpath(os.path.join(dirpath, filename), base).replace(os.sep, "/")
+                        if rel.startswith(prefix):
+                            keys.append(rel)
+        print(json.dumps({"Contents": [{"Key": key} for key in sorted(keys)], "IsTruncated": False}))
+        sys.exit(0)
+    if clean[1] != "head-object":
         fail("unsupported s3api command")
     bucket = ""
     key = ""
@@ -322,7 +356,7 @@ PY
 reset_all
 STUB_STAMP='20261224-030000' run_backup
 if [ "$STATUS" -eq 0 ] \
-  && grep -q 'Photos scanned: 3 (new: 3, updated: 0, deleted: 0, unchanged: 0)' <<< "$OUTPUT" \
+  && grep -q 'Photos scanned: 3 (new: 3, updated: 0, healed: 0, deleted: 0, unchanged: 0)' <<< "$OUTPUT" \
   && [ -f "$FAKE_R2/$R2_BUCKET/photos/state/index.json" ]; then
   pass "initial run uploads all photos and writes the backup index"
 else
@@ -372,7 +406,7 @@ fi
 reset_logs
 STUB_STAMP='20261225-030000' run_backup
 if [ "$STATUS" -eq 0 ] \
-  && grep -q 'Photos scanned: 3 (new: 0, updated: 0, deleted: 0, unchanged: 3)' <<< "$OUTPUT" \
+  && grep -q 'Photos scanned: 3 (new: 0, updated: 0, healed: 0, deleted: 0, unchanged: 3)' <<< "$OUTPUT" \
   && [ "$(grep -c '^DOWNLOAD ' "$CURL_LOG")" -eq 0 ] \
   && ! grep -q 's3 cp .*photos/objects/' "$AWS_LOG"; then
   pass "unchanged run downloads and uploads no photos"
@@ -405,7 +439,7 @@ write_list "photos/school-1/students" '[{"name":"student-a.jpg","id":"id-a","upd
 reset_logs
 STUB_STAMP='20261226-030000' run_backup
 if [ "$STATUS" -eq 0 ] \
-  && grep -q 'Photos scanned: 3 (new: 1, updated: 1, deleted: 1, unchanged: 1)' <<< "$OUTPUT"; then
+  && grep -q 'Photos scanned: 3 (new: 1, updated: 1, healed: 0, deleted: 1, unchanged: 1)' <<< "$OUTPUT"; then
   pass "incremental run reports one new, one updated, one deleted and one unchanged"
 else
   fail "incremental run reports one new, one updated, one deleted and one unchanged"
@@ -450,6 +484,29 @@ else
   index_keys
 fi
 
+# 4b. Missing R2 active copies/checksums are detected and healed.
+rm -f "$FAKE_R2/$R2_BUCKET/photos/objects/school-1/staff/staff-c.jpg.age"
+rm -f "$FAKE_R2/$R2_BUCKET/photos/objects/school-1/students/student-d.jpg.age.sha256"
+reset_logs
+STUB_STAMP='20261226-040000' run_backup
+if [ "$STATUS" -eq 0 ] \
+  && grep -q 'Photos scanned: 3 (new: 0, updated: 0, healed: 2, deleted: 0, unchanged: 1)' <<< "$OUTPUT" \
+  && grep -qx 'DOWNLOAD photos/school-1/staff/staff-c.jpg' "$CURL_LOG" \
+  && grep -qx 'DOWNLOAD photos/school-1/students/student-d.jpg' "$CURL_LOG" \
+  && ! grep -qx 'DOWNLOAD photos/school-1/students/student-a.jpg' "$CURL_LOG" \
+  && ! grep -q 's3 cp .*photos/trash/20261226-040000/' "$AWS_LOG" \
+  && [ -f "$FAKE_R2/$R2_BUCKET/photos/objects/school-1/staff/staff-c.jpg.age" ] \
+  && [ -f "$FAKE_R2/$R2_BUCKET/photos/objects/school-1/staff/staff-c.jpg.age.sha256" ] \
+  && verify_checksum "photos/objects/school-1/students/student-d.jpg.age" \
+  && verify_checksum "photos/objects/school-1/staff/staff-c.jpg.age"; then
+  pass "missing R2 active objects are detected and healed without trash"
+else
+  fail "missing R2 active objects are detected and healed without trash"
+  echo "$OUTPUT"
+  cat "$CURL_LOG"
+  cat "$AWS_LOG"
+fi
+
 # 5. A failed upload leaves the previous index untouched; rerun succeeds.
 write_list "photos/school-1/students" '[{"name":"student-a.jpg","id":"id-a","updated_at":"2026-12-20T00:00:00Z","metadata":{"size":111}},{"name":"student-d.jpg","id":"id-d","updated_at":"2026-12-20T00:00:00Z","metadata":{"size":104}},{"name":"student-e.jpg","id":"id-e","updated_at":"2026-12-27T00:00:00Z","metadata":{"size":105}}]'
 reset_logs
@@ -469,7 +526,7 @@ unset AWS_FAIL_KEY
 reset_logs
 STUB_STAMP='20261227-030001' run_backup
 if [ "$STATUS" -eq 0 ] \
-  && grep -q 'Photos scanned: 4 (new: 1, updated: 0, deleted: 0, unchanged: 3)' <<< "$OUTPUT" \
+  && grep -q 'Photos scanned: 4 (new: 1, updated: 0, healed: 0, deleted: 0, unchanged: 3)' <<< "$OUTPUT" \
   && [ -f "$FAKE_R2/$R2_BUCKET/photos/objects/school-1/students/student-e.jpg.age" ]; then
   pass "rerun after a failed upload backs up the missing photo"
 else
