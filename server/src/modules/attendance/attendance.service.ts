@@ -9,6 +9,11 @@ import { lockSessionForUpdate } from "../../lib/db-locks.js"
 import type { AuthUser } from "../../types/auth.js"
 import { recordAudit, recordAuditAfterCommit, resolveAuditActor } from "../audit-logs/audit-log.service.js"
 import { assertRegistersMutableForRecordScope } from "./attendance-register.service.js"
+import {
+  assertScopeCovers,
+  attendanceRecordScopeWhere,
+  resolveAttendanceScope,
+} from "./attendance.scope.js"
 import { computeAttendancePercent } from "./attendance.rules.js"
 import type {
   AttendanceSummaryQueryInput,
@@ -44,10 +49,13 @@ async function requirePrisma(): Promise<PrismaClient> {
 export async function listAttendanceRecords(
   query: ListAttendanceQuery,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<AttendanceRecordListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
 
   const where: Prisma.AttendanceRecordWhereInput = { schoolId }
+  if (scope) where.AND = [attendanceRecordScopeWhere(scope)]
   if (query.academicSessionId) where.academicSessionId = query.academicSessionId
   if (query.classId) where.classId = query.classId
   if (query.sectionId) where.sectionId = query.sectionId
@@ -76,13 +84,16 @@ export async function listAttendanceRecords(
 export async function getAttendanceRecordById(
   id: string,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<AttendanceRecordDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
   const record = await prisma.attendanceRecord.findFirst({
     where: { id, schoolId },
     include: RECORD_INCLUDE,
   })
   if (!record) throw notFoundError("Attendance record not found")
+  assertScopeCovers(scope, record.classId, record.sectionId)
   return toAttendanceRecordDetail(record)
 }
 
@@ -92,6 +103,7 @@ export async function markAttendance(
   actor: AuthUser,
 ): Promise<AttendanceRecordDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
   const date = new Date(`${input.date}T00:00:00.000Z`)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
 
@@ -103,6 +115,7 @@ export async function markAttendance(
     input.classId,
     input.sectionId ?? null,
   )
+  assertScopeCovers(scope, enrollment.classId, enrollment.sectionId)
 
   try {
     const record = await prisma.$transaction(async (tx) => {
@@ -170,6 +183,8 @@ export async function bulkMarkAttendance(
   actor: AuthUser,
 ): Promise<BulkMarkAttendanceResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
+  assertScopeCovers(scope, input.classId, input.sectionId ?? null)
   const date = new Date(`${input.date}T00:00:00.000Z`)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
 
@@ -285,6 +300,7 @@ export async function updateAttendanceRecord(
   actor: AuthUser,
 ): Promise<AttendanceRecordDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
   const existing = await prisma.attendanceRecord.findFirst({
     where: { id, schoolId },
@@ -299,13 +315,14 @@ export async function updateAttendanceRecord(
     },
   })
   if (!existing) throw notFoundError("Attendance record not found")
+  assertScopeCovers(scope, existing.classId, existing.sectionId)
 
   const data: Prisma.AttendanceRecordUncheckedUpdateInput = {}
   if (input.status !== undefined) data.status = input.status
   if (input.note !== undefined) data.note = input.note ?? null
 
   if (Object.keys(data).length === 0) {
-    return getAttendanceRecordById(id, schoolId)
+    return getAttendanceRecordById(id, schoolId, actor)
   }
 
   const updated = await prisma.$transaction(async (tx) => {
@@ -359,6 +376,7 @@ export async function deleteAttendanceRecord(
   actor: AuthUser,
 ): Promise<void> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
   const auditActor = await resolveAuditActor(prisma, schoolId, actor)
   const existing = await prisma.attendanceRecord.findFirst({
     where: { id, schoolId },
@@ -371,6 +389,7 @@ export async function deleteAttendanceRecord(
     },
   })
   if (!existing) throw notFoundError("Attendance record not found")
+  assertScopeCovers(scope, existing.classId, existing.sectionId)
   await prisma.$transaction(async (tx) => {
     await lockSessionForUpdate(tx, { schoolId, academicSessionId: existing.academicSessionId })
     const locked = await tx.attendanceRecord.findFirst({ where: { id, schoolId }, select: { id: true } })
@@ -400,8 +419,11 @@ export async function deleteAttendanceRecord(
 export async function getAttendanceSummary(
   query: AttendanceSummaryQueryInput,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<AttendanceSummaryResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveAttendanceScope(prisma, actor)
+  assertScopeCovers(scope, query.classId, query.sectionId ?? null)
   const dateFrom = new Date(`${query.dateFrom}T00:00:00.000Z`)
   const dateTo = new Date(`${query.dateTo}T23:59:59.999Z`)
 
