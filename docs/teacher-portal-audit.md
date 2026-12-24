@@ -1,0 +1,76 @@
+# Teacher Portal — Backend Scope Audit (Phase 1)
+
+Date: 2026-12-24
+
+This audit checks which backend modules already restrict a TEACHER user to
+their own teacher profile / assigned classes, and which modules only check the
+role permission (school-wide access). The frontend is not a security boundary;
+the API is authoritative.
+
+## Summary
+
+| Module | Permission guard | Teacher data scope | Status |
+| --- | --- | --- | --- |
+| Homework | `homework:*` | Write: own `Teacher.userId` only (via `requireActingTeacher`). Read list/detail: school-wide (`teacherId` query filter is optional). | Partial |
+| Assignments | `assignments:*` | Write: own `Teacher.userId` only. Read list/detail: school-wide. | Partial |
+| Exams | `exams:*` | Writes (create/update/status/delete): scoped to own teacher rows (`isExamMarksScopedActor` + `requireActingTeacher`). List/detail reads: school-wide. | Partial |
+| Results | `results:*` | List/marks scoped to own subjects for TEACHER. | Scoped |
+| Attendance | `attendance:*` | TEACHER is scoped to `TeacherClass` assignments (`attendance.scope.ts`): list/register reads are filtered; detail, summary, record writes and register open/submit/verify reject unassigned classes. Admin/staff roles keep school-wide access. | Scoped |
+| Timetable | `timetable:*` | No teacher check; TEACHER holds view/create/update/delete, so can edit any entry. | Gap |
+| Students | `students:view` | School-wide list/detail; no class/section restriction for TEACHER. | Gap (read) |
+| Library | `library:view` | School-wide read-only for TEACHER (issue/return are librarian-only). | OK for read-only portal |
+| Notices / Events | `notices:view`, `events:view` | School-wide read; teacher has view only. | OK for read-only portal |
+| Messages | `messages:view` | Participant-scoped conversations. | Scoped |
+| Notifications | `notifications:view` | Recipient-scoped (`userId`). | Scoped |
+| Dashboard | `dashboard:view` | School-wide stats; fee widgets blocked by second `fees:view` guard. | OK (admin dashboard only) |
+| Portal (`/me`) | `portal:view` | Parent/student ownership-scoped; TEACHER lacks `portal:view`. | Not for teachers |
+
+## Gaps that need work before Teacher Portal pages go live
+
+1. **Timetable** — TEACHER can create/update/delete any entry. For the portal,
+   the teacher view should be read-only and filtered by the acting teacher's
+   `teacherId`. Consider removing `timetable:create/update/delete` from TEACHER
+   or adding an ownership check in the service.
+2. **Students (read)** — list/detail is school-wide. For the portal, filter to
+   students enrolled in the teacher's assigned classes/sections, or keep the
+   page read-only with a clear notice until the API is filtered.
+3. **Homework / Assignments (read)** — writes are safely scoped, but list and
+   get-by-id return the whole school. Add a server-side teacher filter for
+   TEACHER actors (or require the teacher to scope by their own classes).
+4. **Exams (read)** — list and get-by-id are school-wide; only writes are
+   scoped. Filter the list/detail for TEACHER actors before the Exams page goes
+   live.
+5. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
+   Existing `GET /homework/context` and `GET /assignments/context` already
+   return the linked teacher id, name, subjects and classes for TEACHER actors.
+   A tiny `/teacher/me` (profile + assignments) will make the portal home and
+   timetable simpler.
+
+## What is already safe to reuse
+
+- Auth/session middleware (`requireAuth`, `requirePermission`).
+- Backend teacher linking: `Teacher.userId` is unique and the API validates
+  that the linked user has an ACTIVE TEACHER membership in the school. The
+  admin Teacher form has no link field yet, so linking currently needs an API
+  call or DB update until a UI field is added.
+- Frontend services for attendance, timetable, homework, assignments, exams,
+  results, students, notices, events, library, messages and notifications.
+- Existing Teacher permissions in `server/src/permissions/permissions.ts`.
+
+## Phase 1 changes (done with this audit)
+
+- `src/auth/routing.ts`: teacher-only detection, `/teacher` landing path,
+  Teacher Portal access check, path access rules.
+- `src/routes/teacherNavigation.ts`: Teacher Portal navigation (all paths under
+  `/teacher`).
+- `src/routes/TeacherRoute.tsx`: guard for `/teacher/*`.
+- `src/routes/AdminRoute.tsx`: teacher-only users who open an admin URL are
+  redirected to `/teacher`.
+- `src/components/layout/TeacherShell.tsx`: separate teacher shell (sidebar,
+  mobile sheet, header, user menu with sign out; admin link only for staff).
+- `src/pages/teacher/TeacherHomePage.tsx` and placeholder pages for the routes
+  that will be built in the next phases.
+- `src/routes/route-tree.tsx`: `/teacher` route group with guard and shell.
+- `server/src/modules/attendance/attendance.scope.ts`: teacher attendance scope
+  helper; attendance and attendance-register services/controllers now enforce
+  assigned classes for TEACHER users.
