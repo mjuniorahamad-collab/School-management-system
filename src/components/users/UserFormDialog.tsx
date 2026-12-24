@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
 import { useCreateUser, useUpdateUser } from "@/hooks/useUsers"
@@ -134,8 +135,7 @@ function UserFormInner({
             <Label className="text-xs font-medium text-muted-foreground">
               Initial password <span className="text-destructive">*</span>
             </Label>
-            <Input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               value={value.password}
               onChange={(e) => setValue({ ...value, password: e.target.value })}
