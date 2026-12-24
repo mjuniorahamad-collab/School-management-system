@@ -383,7 +383,10 @@ as the database backups, using the same `age` public key.
 
 It is incremental. Each run lists the `photos/` folder in Supabase Storage,
 compares every object's `updated_at` and `size` with the previous index, and
-downloads only new or changed photos. Unchanged photos are skipped.
+downloads only new or changed photos. Unchanged photos are skipped. The script
+also lists the current `photos/objects/` keys in R2: if an unchanged photo's
+active encrypted copy or checksum is missing, it re-uploads the photo directly
+(reported as `healed`) without creating a trash copy.
 
 Bucket layout on R2:
 
@@ -433,6 +436,45 @@ age --decrypt -i age-production-key.txt -o photo.jpg <basename>.age
 Use the exact basename of the `.age` file when saving it, because the checksum
 file refers to that name. Deleted or replaced photos are restored the same way
 from `photos/trash/<run stamp>/...`.
+
+## Automated database restore test (Phase 3)
+
+A third GitHub Actions workflow (`.github/workflows/db-restore-test.yml`) runs
+monthly on the 1st at 23:00 UTC (04:00 PKT on the 2nd) and can also be started
+manually (`workflow_dispatch`). It never connects to the production database.
+The workflow starts a temporary `postgres:17-alpine` service on the GitHub
+runner and runs `scripts/db-restore-test-r2.sh`, which:
+
+1. Finds the newest daily backup under `db/` in the R2 bucket.
+2. Downloads the `.dump.age` file and its `.sha256` checksum.
+3. Verifies the checksum before decryption.
+4. Decrypts the dump with the age private key.
+5. Restores it into the temporary loopback database.
+6. Checks that migrations, `School`, `User`, `Student`, `FeeInvoice` tables are
+   present, that `School` and `User` have at least one row, and prints the
+   restored row counts.
+
+The script refuses any database target that is not on loopback, or whose name
+does not contain `test` or `restore`. A checksum failure, decryption failure,
+restore failure or empty core table fails the workflow, and GitHub sends the
+normal workflow failure notification.
+
+### Setup
+
+Add one more GitHub repository secret:
+
+- `AGE_PRIVATE_KEY` - the full private key text from `age-production-key.txt`
+  (`AGE-SECRET-KEY-1...`). This is used only by the restore test workflow.
+  Never commit it or share it in chat. Keep the same key in the password
+  manager/offline copy needed for manual disaster recovery.
+
+The restore test reuses `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
+`R2_SECRET_ACCESS_KEY` and `R2_BUCKET`. It does not need
+`PRODUCTION_DATABASE_URL` or any Supabase database password.
+
+Run the workflow once with `workflow_dispatch` after at least one database
+backup exists, and confirm the run succeeds and prints plausible row counts.
+The monthly run then repeats this check automatically.
 
 ## Security notes
 
