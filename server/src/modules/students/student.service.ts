@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client"
 import type { Guardian } from "@prisma/client"
-import { badRequestError, notFoundError } from "../../lib/ApiError.js"
+import { badRequestError, forbiddenError, notFoundError } from "../../lib/ApiError.js"
 import { getPrisma } from "../../lib/database.js"
 import { lockSessionForUpdate } from "../../lib/db-locks.js"
 import { rowsToCsv } from "../../lib/csv.js"
@@ -12,6 +12,12 @@ import {
 } from "../enrollment-history/enrollment-history.service.js"
 import { buildAdmissionNumber } from "./admission-number.js"
 import { normalizeGuardianPrimaries, resolveActiveSession, resolveClassAndSection } from "./student-rules.js"
+import {
+  resolveStudentReadScope,
+  resolveStudentReadSessionId,
+  scopedStudentEnrollmentWhere,
+  type StudentReadScope,
+} from "./student.scope.js"
 import type { CreateStudentInput, GuardianInput, ListStudentsQuery, UpdateStudentInput } from "./student.schema.js"
 import type {
   Pagination,
@@ -21,8 +27,8 @@ import type {
   StudentListResult,
 } from "./student.types.js"
 import {
-  DETAIL_INCLUDE,
   LIST_INCLUDE,
+  buildStudentDetailInclude,
   mapStudentDetail,
   mapStudentListItem,
   type StudentDetailRow,
@@ -79,11 +85,23 @@ async function assertStudentExists(prisma: PrismaClient, id: string, schoolId: s
   if (!student) throw notFoundError("Student not found")
 }
 
-export async function getStudentById(id: string, schoolId: string): Promise<StudentDetail> {
+export async function getStudentById(
+  id: string,
+  schoolId: string,
+  actor: AuthUser,
+): Promise<StudentDetail> {
   const prisma = await requirePrisma()
-  const student = await prisma.student.findFirst({ where: { id, schoolId }, include: DETAIL_INCLUDE })
+  const scope = await resolveStudentReadScope(prisma, actor)
+  const sessionId = scope ? await resolveStudentReadSessionId(prisma, schoolId) : null
+  const student = await prisma.student.findFirst({
+    where: { id, schoolId },
+    include: buildStudentDetailInclude(scope, sessionId),
+  })
   if (!student) throw notFoundError("Student not found")
-  return mapStudentDetail(student as StudentDetailRow)
+  if (scope && student.enrollments.length === 0) {
+    throw forbiddenError("You can only view students in your assigned classes")
+  }
+  return mapStudentDetail(student as unknown as StudentDetailRow)
 }
 
 export async function createStudent(
@@ -204,7 +222,7 @@ export async function createStudent(
       return student
     }, WRITE_TRANSACTION_OPTIONS)
 
-    return getStudentById(created.id, schoolId)
+    return getStudentById(created.id, schoolId, actor)
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       throw badRequestError("A student with this admission number already exists")
@@ -366,16 +384,18 @@ export async function updateStudent(
     })
   }, WRITE_TRANSACTION_OPTIONS)
 
-  return getStudentById(id, schoolId)
+  return getStudentById(id, schoolId, actor)
 }
 
 export async function listStudents(
   query: ListStudentsQuery,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<StudentListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveStudentReadScope(prisma, actor)
   const resolvedSessionId = await resolveListSession(prisma, schoolId, query.sessionId)
-  const where = buildListWhere(schoolId, query, resolvedSessionId)
+  const where = buildListWhere(schoolId, query, resolvedSessionId, scope)
   const orderBy = buildListOrder(query)
 
   const page = query.page
@@ -423,6 +443,7 @@ function buildListWhere(
   schoolId: string,
   query: ListStudentsQuery,
   resolvedSessionId: string | null,
+  scope: StudentReadScope | null,
 ): Prisma.StudentWhereInput {
   const where: Prisma.StudentWhereInput = { schoolId }
   if (query.status) where.status = query.status
@@ -450,7 +471,15 @@ function buildListWhere(
 
   const hasAcademicFilter =
     resolvedSessionId !== null || query.classId !== undefined || query.sectionId !== undefined
-  if (hasAcademicFilter) {
+  if (scope) {
+    where.enrollments = {
+      some: scopedStudentEnrollmentWhere(scope, {
+        sessionId: resolvedSessionId,
+        classId: query.classId,
+        sectionId: query.sectionId,
+      }),
+    }
+  } else if (hasAcademicFilter) {
     where.enrollments = {
       some: {
         ...(resolvedSessionId ? { academicSessionId: resolvedSessionId } : {}),
@@ -475,8 +504,12 @@ function buildListOrder(query: ListStudentsQuery): Prisma.StudentOrderByWithRela
   }
 }
 
-export async function getStudentsMeta(schoolId: string): Promise<StudentFiltersMeta> {
+export async function getStudentsMeta(
+  schoolId: string,
+  actor: AuthUser,
+): Promise<StudentFiltersMeta> {
   const prisma = await requirePrisma()
+  const scope = await resolveStudentReadScope(prisma, actor)
   const [academicSessions, classes] = await Promise.all([
     prisma.academicSession.findMany({
       where: { schoolId },
@@ -484,7 +517,9 @@ export async function getStudentsMeta(schoolId: string): Promise<StudentFiltersM
       select: { id: true, name: true, code: true, status: true },
     }),
     prisma.class.findMany({
-      where: { schoolId },
+      where: scope
+        ? { schoolId, id: { in: [...new Set(scope.classes.map((item) => item.classId))] } }
+        : { schoolId },
       orderBy: { sortOrder: "asc" },
       include: {
         sections: { orderBy: { name: "asc" }, select: { id: true, name: true } },
@@ -494,14 +529,28 @@ export async function getStudentsMeta(schoolId: string): Promise<StudentFiltersM
 
   return {
     academicSessions,
-    classes: classes.map((cls) => ({ id: cls.id, name: cls.name, sections: cls.sections })),
+    classes: classes.map((cls) => {
+      if (!scope) return { id: cls.id, name: cls.name, sections: cls.sections }
+      const assignments = scope.classes.filter((item) => item.classId === cls.id)
+      const wholeClass = assignments.some((item) => item.sectionId === null)
+      const allowedSectionIds = new Set(
+        assignments.map((item) => item.sectionId).filter((id): id is string => id !== null),
+      )
+      return {
+        id: cls.id,
+        name: cls.name,
+        sections: wholeClass
+          ? cls.sections
+          : cls.sections.filter((section) => allowedSectionIds.has(section.id)),
+      }
+    }),
   }
 }
 
 export async function exportStudentsCsv(query: ListStudentsQuery, schoolId: string): Promise<string> {
   const prisma = await requirePrisma()
   const resolvedSessionId = await resolveListSession(prisma, schoolId, query.sessionId)
-  const where = buildListWhere(schoolId, query, resolvedSessionId)
+  const where = buildListWhere(schoolId, query, resolvedSessionId, null)
 
   const rows = await prisma.student.findMany({
     where,

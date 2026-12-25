@@ -61,6 +61,7 @@ export function makeServeHandler(entity: PhotoEntity): RequestHandler {
     const photo = await getPhoto(entity, {
       id: routeParam(req.params.id),
       schoolId: auth.school.id,
+      actor: auth,
     })
     if (!photo) throw notFoundError("Photo not found")
     res.setHeader("Content-Type", photo.contentType)

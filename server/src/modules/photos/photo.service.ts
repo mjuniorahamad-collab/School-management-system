@@ -18,8 +18,16 @@ export interface PhotoEntity {
   keyPrefix: string
   /** Audit entity type, e.g. STUDENT. */
   entityType: AuditEntityType
-  /** Reads the current storage key for a record, tenant-scoped, or null. */
-  getCurrent: (prisma: PrismaClient, id: string, schoolId: string) => Promise<string | null>
+  /**
+   * Reads the current storage key for a record, tenant-scoped, or null. When an
+   * actor is supplied (photo serving), the entity may enforce extra read scoping.
+   */
+  getCurrent: (
+    prisma: PrismaClient,
+    id: string,
+    schoolId: string,
+    actor?: AuthUser,
+  ) => Promise<string | null>
   /** Sets the storage key (or null to clear) on a record and records an audit. */
   setCurrent: (
     prisma: PrismaClient,
@@ -144,12 +152,12 @@ export async function removePhoto(
  */
 export async function getPhoto(
   entity: PhotoEntity,
-  args: { id: string; schoolId: string },
+  args: { id: string; schoolId: string; actor?: AuthUser },
 ): Promise<{ buffer: Buffer; contentType: string } | null> {
   const prisma = await requirePrisma()
   const storage = getStorage()
 
-  const key = await entity.getCurrent(prisma, args.id, args.schoolId)
+  const key = await entity.getCurrent(prisma, args.id, args.schoolId, args.actor)
   if (!key) return null
 
   const object = await storage.get(key)
