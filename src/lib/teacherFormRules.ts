@@ -13,6 +13,7 @@ export interface TeacherFormValue {
   qualification: string
   experience: string
   joiningDate: string
+  userId: string
 }
 
 export interface TeacherFormError {
@@ -53,5 +54,6 @@ export function teacherFormToPayload(value: TeacherFormValue): TeacherFormPayloa
     const parsed = Number(value.experience.trim())
     if (Number.isInteger(parsed) && parsed >= 0) payload.experience = parsed
   }
+  payload.userId = value.userId.trim() || null
   return payload
 }
