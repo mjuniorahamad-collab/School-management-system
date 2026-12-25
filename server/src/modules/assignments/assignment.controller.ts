@@ -29,13 +29,15 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listAssignmentsHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listAssignmentQuerySchema, req.query, "Invalid assignment query")
-  const { schoolId } = requireAuth(req)
-  res.json(ok(await assignmentService.listAssignments(query, schoolId)))
+  const actor = requireAuth(req)
+  res.json(ok(await assignmentService.listAssignments(query, actor.schoolId, actor)))
 }
 
 export const getAssignmentHandler: RequestHandler = async (req, res) => {
-  const { schoolId } = requireAuth(req)
-  res.json(ok(await assignmentService.getAssignmentById(routeParam(req.params.id), schoolId)))
+  const actor = requireAuth(req)
+  res.json(
+    ok(await assignmentService.getAssignmentById(routeParam(req.params.id), actor.schoolId, actor)),
+  )
 }
 
 export const getAssignmentContextHandler: RequestHandler = async (req, res) => {

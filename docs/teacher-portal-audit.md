@@ -11,8 +11,8 @@ the API is authoritative.
 
 | Module | Permission guard | Teacher data scope | Status |
 | --- | --- | --- | --- |
-| Homework | `homework:*` | Write: own `Teacher.userId` only (via `requireActingTeacher`). Read list/detail: school-wide (`teacherId` query filter is optional). | Partial |
-| Assignments | `assignments:*` | Write: own `Teacher.userId` only. Read list/detail: school-wide. | Partial |
+| Homework | `homework:*` | Write: own `Teacher.userId` only (via `requireActingTeacher`). Reads (list/detail): scoped for TEACHER to own tasks plus tasks for their `TeacherSubject` and `TeacherClass` assignments (`task.scope.ts`); out-of-scope detail returns 403. Staff roles keep school-wide access. | Scoped |
+| Assignments | `assignments:*` | Write: own `Teacher.userId` only. Reads (list/detail): scoped for TEACHER to own tasks plus tasks for their `TeacherSubject` and `TeacherClass` assignments (`task.scope.ts`); out-of-scope detail returns 403. Staff roles keep school-wide access. | Scoped |
 | Exams | `exams:*` | Writes (create/update/status/delete): scoped to own teacher rows (`isExamMarksScopedActor` + `requireActingTeacher`). List/detail reads: school-wide. | Partial |
 | Results | `results:*` | List/marks scoped to own subjects for TEACHER. | Scoped |
 | Attendance | `attendance:*` | TEACHER is scoped to `TeacherClass` assignments (`attendance.scope.ts`): list/register reads are filtered; detail, summary, record writes and register open/submit/verify reject unassigned classes. Admin/staff roles keep school-wide access. | Scoped |
@@ -30,13 +30,10 @@ the API is authoritative.
 1. **Timetable (read)** — writes are scoped to the teacher's own periods, but
    the list/detail reads still return the whole school. For the portal, filter
    the teacher view by the acting teacher's `teacherId`.
-2. **Homework / Assignments (read)** — writes are safely scoped, but list and
-   get-by-id return the whole school. Add a server-side teacher filter for
-   TEACHER actors (or require the teacher to scope by their own classes).
-3. **Exams (read)** — list and get-by-id are school-wide; only writes are
+2. **Exams (read)** — list and get-by-id are school-wide; only writes are
    scoped. Filter the list/detail for TEACHER actors before the Exams page goes
    live.
-4. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
+3. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
    Existing `GET /homework/context` and `GET /assignments/context` already
    return the linked teacher id, name, subjects and classes for TEACHER actors.
    A tiny `/teacher/me` (profile + assignments) will make the portal home and
