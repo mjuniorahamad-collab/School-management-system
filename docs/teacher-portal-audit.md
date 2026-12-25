@@ -51,8 +51,8 @@ the API is authoritative.
 - Auth/session middleware (`requireAuth`, `requirePermission`).
 - Backend teacher linking: `Teacher.userId` is unique and the API validates
   that the linked user has an ACTIVE TEACHER membership in the school. The
-  admin Teacher form has no link field yet, so linking currently needs an API
-  call or DB update until a UI field is added.
+  admin Teacher form has a "Login account" dropdown that lists active
+  TEACHER-role users and saves `Teacher.userId`.
 - Frontend services for attendance, timetable, homework, assignments, exams,
   results, students, notices, events, library, messages and notifications.
 - Existing Teacher permissions in `server/src/permissions/permissions.ts`.
