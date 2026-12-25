@@ -54,4 +54,21 @@ describe("permission catalog integrity (database-free)", () => {
     const unique = new Set(PERMISSION_CODES)
     expect(unique.size).toBe(PERMISSION_CODES.length)
   })
+
+  it("keeps school structure read-only for TEACHER", () => {
+    const teacher = ROLE_PERMISSIONS.TEACHER
+    for (const code of ["classes:view", "sections:view", "subjects:view"]) {
+      expect(teacher).toContain(code)
+    }
+    for (const code of [
+      "classes:create",
+      "classes:update",
+      "sections:create",
+      "sections:update",
+      "subjects:create",
+      "subjects:update",
+    ]) {
+      expect(teacher).not.toContain(code)
+    }
+  })
 })

@@ -268,9 +268,11 @@ export const ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   TEACHER: [
     "dashboard:view",
     "students:view",
-    ...codes("classes", [VIEW, CREATE, UPDATE]),
-    ...codes("sections", [VIEW, CREATE, UPDATE]),
-    ...codes("subjects", [VIEW, CREATE, UPDATE]),
+    // School structure is read-only for teachers; only admins manage classes,
+    // sections, and subjects.
+    ...codes("classes", [VIEW]),
+    ...codes("sections", [VIEW]),
+    ...codes("subjects", [VIEW]),
     ...codes("timetable", [VIEW, CREATE, UPDATE, DELETE]),
     ...codes("attendance", [VIEW, CREATE, UPDATE]),
     ...codes("homework", [VIEW, CREATE, UPDATE, DELETE]),
