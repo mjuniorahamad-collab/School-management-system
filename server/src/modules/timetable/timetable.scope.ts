@@ -20,6 +20,12 @@ export interface TimetableWriteScope {
   teacherId: string
 }
 
+export interface TimetableReadScope {
+  teacherId: string
+  /** TeacherClass assignments. `sectionId: null` covers every section of the class. */
+  classes: { classId: string; sectionId: string | null }[]
+}
+
 /**
  * True when the actor may only write timetable entries for their own teacher
  * profile. Admin/staff roles keep school-wide access. A user who also teaches
@@ -59,4 +65,66 @@ export function assertTimetableWriteOwnership(
   if (scope && scope.teacherId !== teacherId) {
     throw forbiddenError("You can only manage timetable periods for your own teacher profile")
   }
+}
+
+/**
+ * Resolves the teacher timetable read scope from the linked Teacher profile
+ * (`Teacher.userId`) and its `TeacherClass` assignments. Returns null for
+ * school-wide staff roles. Throws when a TEACHER-role user has no linked
+ * Teacher profile.
+ */
+export async function resolveTimetableReadScope(
+  prisma: PrismaClient,
+  actor: Pick<AuthUser, "id" | "school" | "roles">,
+): Promise<TimetableReadScope | null> {
+  if (!isTeacherScopedForTimetable(actor.roles)) return null
+
+  const teacher = await prisma.teacher.findFirst({
+    where: { schoolId: actor.school.id, userId: actor.id },
+    select: {
+      id: true,
+      teacherClasses: {
+        where: { class: { schoolId: actor.school.id } },
+        select: { classId: true, sectionId: true },
+      },
+    },
+  })
+  if (!teacher) {
+    throw forbiddenError("Your account is not linked to a teacher profile in this school")
+  }
+
+  return { teacherId: teacher.id, classes: teacher.teacherClasses }
+}
+
+/**
+ * Prisma filter for timetable reads. A teacher sees their own periods plus
+ * entries for their assigned classes/sections. A whole-class entry
+ * (sectionId null) applies to every section of that class.
+ */
+export function timetableReadScopeWhere(scope: TimetableReadScope): {
+  OR: Array<Record<string, unknown>>
+} {
+  const classClauses = scope.classes.map((item) => {
+    if (item.sectionId === null) return { classId: item.classId }
+    return {
+      classId: item.classId,
+      OR: [{ sectionId: item.sectionId }, { sectionId: null }],
+    }
+  })
+
+  return { OR: [{ teacherId: scope.teacherId }, ...classClauses] }
+}
+
+/** Detail read check: own period or an entry for an assigned class/section. */
+export function scopeCoversTimetableEntry(
+  scope: TimetableReadScope | null,
+  entry: { teacherId: string; classId: string; sectionId: string | null },
+): boolean {
+  if (!scope) return true
+  if (entry.teacherId === scope.teacherId) return true
+  return scope.classes.some((item) => {
+    if (item.classId !== entry.classId) return false
+    if (item.sectionId === null) return true
+    return entry.sectionId === null || entry.sectionId === item.sectionId
+  })
 }

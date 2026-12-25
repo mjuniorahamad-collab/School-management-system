@@ -1,11 +1,14 @@
 import { Prisma } from "@prisma/client"
-import { badRequestError, notFoundError } from "../../lib/ApiError.js"
+import { badRequestError, forbiddenError, notFoundError } from "../../lib/ApiError.js"
 import { getPrisma } from "../../lib/database.js"
 import type { AuthUser } from "../../types/auth.js"
 import { conflictMessage } from "./timetable.rules.js"
 import {
   assertTimetableWriteOwnership,
+  resolveTimetableReadScope,
   resolveTimetableWriteScope,
+  scopeCoversTimetableEntry,
+  timetableReadScopeWhere,
 } from "./timetable.scope.js"
 import type {
   CopyTimetableDayInput,
@@ -35,8 +38,10 @@ async function requirePrisma(): Promise<PrismaClient> {
 export async function listTimetableEntries(
   query: ListTimetableQuery,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<TimetableEntryListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveTimetableReadScope(prisma, actor)
 
   const where: Prisma.TimetableEntryWhereInput = { schoolId }
   if (query.academicSessionId) where.academicSessionId = query.academicSessionId
@@ -44,6 +49,14 @@ export async function listTimetableEntries(
   if (query.sectionId) where.sectionId = query.sectionId
   if (query.teacherId) where.teacherId = query.teacherId
   if (query.dayOfWeek) where.dayOfWeek = query.dayOfWeek
+  if (scope) {
+    const existingAnd = where.AND
+      ? Array.isArray(where.AND)
+        ? where.AND
+        : [where.AND]
+      : []
+    where.AND = [...existingAnd, timetableReadScopeWhere(scope)]
+  }
 
   const [total, rows] = await prisma.$transaction([
     prisma.timetableEntry.count({ where }),
@@ -66,13 +79,18 @@ export async function listTimetableEntries(
 export async function getTimetableEntryById(
   id: string,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<TimetableEntryDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveTimetableReadScope(prisma, actor)
   const entry = await prisma.timetableEntry.findFirst({
     where: { id, schoolId },
     include: ENTRY_INCLUDE,
   })
   if (!entry) throw notFoundError("Timetable entry not found")
+  if (!scopeCoversTimetableEntry(scope, entry)) {
+    throw forbiddenError("You can only view timetable periods for your own profile and assigned classes")
+  }
   return toTimetableEntryDetail(entry)
 }
 
@@ -143,7 +161,7 @@ export async function updateTimetableEntry(
   if (input.teacherId !== undefined) data.teacherId = input.teacherId
 
   if (Object.keys(data).length === 0) {
-    return getTimetableEntryById(id, schoolId)
+    return getTimetableEntryById(id, schoolId, actor)
   }
 
   await validateForeignKeys(prisma, {

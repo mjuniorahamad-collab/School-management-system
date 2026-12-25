@@ -23,12 +23,20 @@ function routeParam(value: string | string[] | undefined): string {
 export const listTimetableEntriesHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listTimetableQuerySchema, req.query, "Invalid timetable query")
   const auth = requireAuth(req)
-  res.json(ok(await timetableService.listTimetableEntries(query, auth.school.id)))
+  res.json(ok(await timetableService.listTimetableEntries(query, auth.school.id, auth)))
 }
 
 export const getTimetableEntryHandler: RequestHandler = async (req, res) => {
   const auth = requireAuth(req)
-  res.json(ok(await timetableService.getTimetableEntryById(routeParam(req.params.id), auth.school.id)))
+  res.json(
+    ok(
+      await timetableService.getTimetableEntryById(
+        routeParam(req.params.id),
+        auth.school.id,
+        auth,
+      ),
+    ),
+  )
 }
 
 export const createTimetableEntryHandler: RequestHandler = async (req, res) => {
