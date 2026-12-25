@@ -20,8 +20,8 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listStudentCardsHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listStudentCardsQuerySchema, req.query, "Invalid student card query")
-  const { school } = requireAuth(req)
-  res.json(ok(await studentCardService.listStudentCards(query, school.id)))
+  const auth = requireAuth(req)
+  res.json(ok(await studentCardService.listStudentCards(query, auth.school.id, auth)))
 }
 
 export const issueStudentCardHandler: RequestHandler = async (req, res) => {

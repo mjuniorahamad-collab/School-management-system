@@ -56,6 +56,7 @@ const CARD_SELECT = {
 export async function listStudentCards(
   query: ListStudentCardsQuery,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<StudentCardListResult> {
   const prisma = await requirePrisma()
   const studentQuery = {
@@ -69,7 +70,7 @@ export async function listStudentCards(
     sortBy: "name" as const,
     sortDir: "asc" as const,
   }
-  const result = await listStudents(studentQuery, schoolId)
+  const result = await listStudents(studentQuery, schoolId, actor)
 
   const session = query.sessionId
     ? await prisma.academicSession.findFirst({
