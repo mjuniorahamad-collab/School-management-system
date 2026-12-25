@@ -441,6 +441,94 @@ describe.skipIf(!TEST_DATABASE_URL)("Assignments API (integration)", () => {
     })
   })
 
+  describe("teacher read scope", () => {
+    async function createViaAdmin(overrides: Record<string, unknown> = {}) {
+      const res = await adminAgent.post("/api/v1/assignments").send(assignmentPayload(overrides))
+      expect(res.status).toBe(201)
+      return res.body.data as { id: string }
+    }
+
+    it("lists only assignments in the teacher's assigned class/section and subject", async () => {
+      const assigned = await createViaAdmin({ title: "Assigned math" })
+      const otherClass = await createViaAdmin({
+        title: "Other class science",
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjectId: fixtures.sciSubjectId,
+        teacherId: fixtures.teacherOtherId,
+      })
+
+      const res = await teacherAgent.get("/api/v1/assignments?pageSize=50")
+      expect(res.status).toBe(200)
+      const ids = res.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(assigned.id)
+      expect(ids).not.toContain(otherClass.id)
+    })
+
+    it("lets a teacher read an assignment for an assigned class/subject by another teacher", async () => {
+      const shared = await createViaAdmin({
+        title: "Shared math",
+        teacherId: fixtures.teacherOtherId,
+      })
+      const list = await teacherAgent.get("/api/v1/assignments?pageSize=50")
+      expect(list.status).toBe(200)
+      expect(list.body.data.items.map((item: { id: string }) => item.id)).toContain(shared.id)
+      const detail = await teacherAgent.get(`/api/v1/assignments/${shared.id}`)
+      expect(detail.status).toBe(200)
+      expect(detail.body.data.title).toBe("Shared math")
+    })
+
+    it("returns no rows when the teacher filters by an unassigned class or subject", async () => {
+      await createViaAdmin({
+        title: "Other class science",
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjectId: fixtures.sciSubjectId,
+        teacherId: fixtures.teacherOtherId,
+      })
+      const byClass = await teacherAgent.get(
+        `/api/v1/assignments?classId=${fixtures.classSevenId}`,
+      )
+      expect(byClass.status).toBe(200)
+      expect(byClass.body.data.total).toBe(0)
+      const bySubject = await teacherAgent.get(
+        `/api/v1/assignments?subjectId=${fixtures.sciSubjectId}`,
+      )
+      expect(bySubject.status).toBe(200)
+      expect(bySubject.body.data.total).toBe(0)
+    })
+
+    it("rejects detail for an assignment outside the teacher's scope with 403", async () => {
+      const other = await createViaAdmin({
+        title: "Other class science",
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjectId: fixtures.sciSubjectId,
+        teacherId: fixtures.teacherOtherId,
+      })
+      const res = await teacherAgent.get(`/api/v1/assignments/${other.id}`)
+      expect(res.status).toBe(403)
+      expect(res.body.error.code).toBe("FORBIDDEN")
+    })
+
+    it("keeps school-wide admin reads", async () => {
+      const assigned = await createViaAdmin({ title: "Assigned math" })
+      const other = await createViaAdmin({
+        title: "Other class science",
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjectId: fixtures.sciSubjectId,
+        teacherId: fixtures.teacherOtherId,
+      })
+      const list = await adminAgent.get("/api/v1/assignments?pageSize=50")
+      const ids = list.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(assigned.id)
+      expect(ids).toContain(other.id)
+      const detail = await adminAgent.get(`/api/v1/assignments/${other.id}`)
+      expect(detail.status).toBe(200)
+    })
+  })
+
   describe("tenant isolation", () => {
     beforeAll(async () => {
       const otherAdmin = await prisma.user.findFirst({
