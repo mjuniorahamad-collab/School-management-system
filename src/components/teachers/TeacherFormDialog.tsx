@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useCreateTeacher, useUpdateTeacher } from "@/hooks/useTeachers"
+import { useCreateTeacher, useTeacherMeta, useUpdateTeacher } from "@/hooks/useTeachers"
 import {
   type TeacherFormError,
   type TeacherFormValue,
@@ -32,6 +32,7 @@ const EMPTY: TeacherFormValue = {
   qualification: "",
   experience: "",
   joiningDate: new Date().toISOString().slice(0, 10),
+  userId: "",
 }
 
 function toFormValue(teacher?: TeacherListItem | TeacherDetail | null): TeacherFormValue {
@@ -51,6 +52,7 @@ function toFormValue(teacher?: TeacherListItem | TeacherDetail | null): TeacherF
       ? String((teacher as TeacherDetail).experience)
       : "",
     joiningDate: teacher.joiningDate ? teacher.joiningDate.slice(0, 10) : "",
+    userId: teacher.userId ?? "",
   }
 }
 
@@ -91,6 +93,7 @@ function TeacherFormInner({
   const [errors, setErrors] = useState<TeacherFormError[]>([])
   const createTeacher = useCreateTeacher()
   const updateTeacher = useUpdateTeacher(teacher?.id ?? "")
+  const { data: meta } = useTeacherMeta()
 
   const fieldError = (field: keyof TeacherFormValue) => {
     const error = errors.find((e) => e.field === field)
@@ -109,6 +112,9 @@ function TeacherFormInner({
     setErrors([])
     const payload = teacherFormToPayload(value)
     if (editMode && teacher) {
+      // Leave an unchanged link out of the PATCH so unrelated edits never
+      // re-validate (or clear) an existing link.
+      if ((teacher.userId ?? "") === value.userId.trim()) delete payload.userId
       await updateTeacher.mutateAsync(payload, { onSuccess: () => onOpenChange(false) })
     } else {
       await createTeacher.mutateAsync(payload, { onSuccess: () => onOpenChange(false) })
@@ -116,6 +122,9 @@ function TeacherFormInner({
   }
 
   const isSaving = createTeacher.isPending || updateTeacher.isPending
+  const teacherUsers = (meta?.teacherUsers ?? []).filter(
+    (user) => !user.linkedTeacherId || user.linkedTeacherId === teacher?.id,
+  )
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -169,6 +178,25 @@ function TeacherFormInner({
           <Input type="number" min={0} value={value.experience} onChange={(e) => setValue({ ...value, experience: e.target.value })} />
         </Field>
       </div>
+      <Field label="Login account (teacher user)" error={null}>
+        <Select
+          value={value.userId || "__none__"}
+          onValueChange={(v) => setValue({ ...value, userId: v === "__none__" ? "" : v })}
+        >
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__none__">Not linked</SelectItem>
+            {teacherUsers.map((user) => (
+              <SelectItem key={user.id} value={user.id}>
+                {user.name} ({user.email})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          Link an active TEACHER-role user in this school. The linked teacher can use attendance for assigned classes.
+        </p>
+      </Field>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={isSaving}>
           Cancel
