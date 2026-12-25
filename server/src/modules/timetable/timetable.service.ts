@@ -1,7 +1,12 @@
 import { Prisma } from "@prisma/client"
 import { badRequestError, notFoundError } from "../../lib/ApiError.js"
 import { getPrisma } from "../../lib/database.js"
+import type { AuthUser } from "../../types/auth.js"
 import { conflictMessage } from "./timetable.rules.js"
+import {
+  assertTimetableWriteOwnership,
+  resolveTimetableWriteScope,
+} from "./timetable.scope.js"
 import type {
   CopyTimetableDayInput,
   CreateTimetableEntryInput,
@@ -74,8 +79,11 @@ export async function getTimetableEntryById(
 export async function createTimetableEntry(
   input: CreateTimetableEntryInput,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<TimetableEntryDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveTimetableWriteScope(prisma, actor)
+  assertTimetableWriteOwnership(scope, input.teacherId)
 
   await validateForeignKeys(prisma, input, schoolId)
 
@@ -113,13 +121,17 @@ export async function updateTimetableEntry(
   id: string,
   input: UpdateTimetableEntryInput,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<TimetableEntryDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveTimetableWriteScope(prisma, actor)
   const existing = await prisma.timetableEntry.findFirst({
     where: { id, schoolId },
     select: { id: true, academicSessionId: true, classId: true, sectionId: true, subjectId: true, teacherId: true, dayOfWeek: true, periodSlotId: true },
   })
   if (!existing) throw notFoundError("Timetable entry not found")
+  assertTimetableWriteOwnership(scope, existing.teacherId)
+  if (input.teacherId !== undefined) assertTimetableWriteOwnership(scope, input.teacherId)
 
   const data: Prisma.TimetableEntryUncheckedUpdateInput = {}
   if (input.academicSessionId !== undefined) data.academicSessionId = input.academicSessionId
@@ -167,31 +179,40 @@ export async function updateTimetableEntry(
   }
 }
 
-export async function deleteTimetableEntry(id: string, schoolId: string): Promise<void> {
+export async function deleteTimetableEntry(
+  id: string,
+  schoolId: string,
+  actor: AuthUser,
+): Promise<void> {
   const prisma = await requirePrisma()
+  const scope = await resolveTimetableWriteScope(prisma, actor)
   const existing = await prisma.timetableEntry.findFirst({
     where: { id, schoolId },
-    select: { id: true },
+    select: { id: true, teacherId: true },
   })
   if (!existing) throw notFoundError("Timetable entry not found")
+  assertTimetableWriteOwnership(scope, existing.teacherId)
   await prisma.timetableEntry.delete({ where: { id } })
 }
 
 export async function copyTimetableDay(
   input: CopyTimetableDayInput,
   schoolId: string,
+  actor: AuthUser,
 ): Promise<{ copied: number }> {
   if (input.sourceDay === input.targetDay) {
     throw badRequestError("Source day and target day must be different")
   }
 
   const prisma = await requirePrisma()
+  const scope = await resolveTimetableWriteScope(prisma, actor)
 
   const sourceEntries = await prisma.timetableEntry.findMany({
     where: {
       schoolId,
       academicSessionId: input.academicSessionId,
       dayOfWeek: input.sourceDay,
+      ...(scope ? { teacherId: scope.teacherId } : {}),
     },
   })
 
@@ -199,12 +220,14 @@ export async function copyTimetableDay(
     return { copied: 0 }
   }
 
-  // Delete existing entries for the target day before copying.
+  // Delete existing entries for the target day before copying. A teacher only
+  // replaces their own target-day periods.
   await prisma.timetableEntry.deleteMany({
     where: {
       schoolId,
       academicSessionId: input.academicSessionId,
       dayOfWeek: input.targetDay,
+      ...(scope ? { teacherId: scope.teacherId } : {}),
     },
   })
 
