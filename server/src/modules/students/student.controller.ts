@@ -21,13 +21,13 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listStudentsHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listStudentsQuerySchema, req.query, "Invalid students list query")
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await studentService.listStudents(query, schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await studentService.listStudents(query, auth.school.id, auth)))
 }
 
 export const getStudentHandler: RequestHandler = async (req, res) => {
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await studentService.getStudentById(routeParam(req.params.id), schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await studentService.getStudentById(routeParam(req.params.id), auth.school.id, auth)))
 }
 
 export const createStudentHandler: RequestHandler = async (req, res) => {
@@ -45,8 +45,8 @@ export const updateStudentHandler: RequestHandler = async (req, res) => {
 }
 
 export const getStudentsMetaHandler: RequestHandler = async (req, res) => {
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await studentService.getStudentsMeta(schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await studentService.getStudentsMeta(auth.school.id, auth)))
 }
 
 export const exportStudentsHandler: RequestHandler = async (req, res) => {

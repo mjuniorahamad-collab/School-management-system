@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client"
+import { scopedStudentEnrollmentWhere, type StudentReadScope } from "./student.scope.js"
 import type { StudentDetail, StudentListItem } from "./student.types.js"
 
 export const DETAIL_INCLUDE = {
@@ -22,6 +23,25 @@ export const LIST_INCLUDE = (academicSessionId: string | null) =>
     },
     studentGuardians: { where: { isPrimary: true }, include: { guardian: true }, take: 1 },
   }) satisfies Prisma.StudentInclude
+
+/**
+ * Detail include for a teacher-scoped actor: only enrollments that fall in the
+ * assigned class/section (and the active session, when one exists) are loaded,
+ * so the returned placement can never come from another class or old session.
+ */
+export function buildStudentDetailInclude(
+  scope: StudentReadScope | null,
+  sessionId: string | null,
+): Prisma.StudentInclude {
+  if (!scope) return DETAIL_INCLUDE
+  return {
+    ...DETAIL_INCLUDE,
+    enrollments: {
+      ...DETAIL_INCLUDE.enrollments,
+      where: scopedStudentEnrollmentWhere(scope, { sessionId }),
+    },
+  }
+}
 
 export type StudentDetailRow = Prisma.StudentGetPayload<{ include: typeof DETAIL_INCLUDE }>
 export type StudentListItemRow = Prisma.StudentGetPayload<{ include: ReturnType<typeof LIST_INCLUDE> }>
