@@ -9,6 +9,7 @@ const QUERY_KEYS = {
   list: (query: TeachersQuery) => ["teachers", "list", query] as const,
   detail: (id: string) => ["teachers", "detail", id] as const,
   meta: ["teachers", "meta"] as const,
+  me: ["teachers", "me"] as const,
 }
 
 export function useTeachers(query: TeachersQuery) {
@@ -32,6 +33,14 @@ export function useTeacherMeta() {
     queryKey: QUERY_KEYS.meta,
     queryFn: () => teachersService.meta(),
     staleTime: 5 * 60_000,
+  })
+}
+
+/** The signed-in user's own linked teacher profile (profile + assignments). */
+export function useTeacherMe() {
+  return useQuery({
+    queryKey: QUERY_KEYS.me,
+    queryFn: () => teachersService.me(),
   })
 }
 

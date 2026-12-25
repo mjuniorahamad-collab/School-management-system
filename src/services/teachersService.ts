@@ -26,6 +26,9 @@ export const teachersService = {
   get(id: string): Promise<TeacherDetail> {
     return api.get<TeacherDetail>(`/teachers/${id}`)
   },
+  me(): Promise<TeacherDetail> {
+    return api.get<TeacherDetail>("/teacher/me")
+  },
   meta(): Promise<TeacherMeta> {
     return api.get<TeacherMeta>("/teachers/meta")
   },
