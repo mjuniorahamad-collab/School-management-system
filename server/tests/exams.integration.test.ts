@@ -561,6 +561,134 @@ describe.skipIf(!TEST_DATABASE_URL)("Exams API (integration)", () => {
     })
   })
 
+  describe("teacher read scope", () => {
+    async function createViaAdmin(overrides: Record<string, unknown> = {}) {
+      const res = await adminAgent.post("/api/v1/exams").send(examPayload(overrides))
+      expect(res.status).toBe(201)
+      return res.body.data as { id: string }
+    }
+
+    it("lists only exams in the teacher's assigned class/section and subject", async () => {
+      const assigned = await createViaAdmin({ name: "Class 6A exam" })
+      const otherClass = await createViaAdmin({
+        name: "Class 7 science",
+        examTypeId: fixtures.otherExamTypeId,
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjects: [
+          {
+            subjectId: fixtures.sciSubjectId,
+            teacherId: fixtures.teacherOtherId,
+            maxMarks: 50,
+            passMarks: 25,
+          },
+        ],
+      })
+
+      const res = await teacherAgent.get("/api/v1/exams?pageSize=50")
+      expect(res.status).toBe(200)
+      const ids = res.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(assigned.id)
+      expect(ids).not.toContain(otherClass.id)
+    })
+
+    it("lets a teacher read an exam for an assigned class/subject listed to another teacher", async () => {
+      const shared = await createViaAdmin({
+        name: "Shared math exam",
+        subjects: [
+          {
+            subjectId: fixtures.matSubjectId,
+            teacherId: fixtures.teacherOtherId,
+            maxMarks: 100,
+            passMarks: 40,
+          },
+        ],
+      })
+      const list = await teacherAgent.get("/api/v1/exams?pageSize=50")
+      expect(list.status).toBe(200)
+      expect(list.body.data.items.map((item: { id: string }) => item.id)).toContain(shared.id)
+      const detail = await teacherAgent.get(`/api/v1/exams/${shared.id}`)
+      expect(detail.status).toBe(200)
+      expect(detail.body.data.name).toBe("Shared math exam")
+    })
+
+    it("returns no exams when the teacher filters by an unassigned class", async () => {
+      await createViaAdmin({
+        name: "Class 7 science",
+        examTypeId: fixtures.otherExamTypeId,
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjects: [
+          {
+            subjectId: fixtures.sciSubjectId,
+            teacherId: fixtures.teacherOtherId,
+            maxMarks: 50,
+            passMarks: 25,
+          },
+        ],
+      })
+      const res = await teacherAgent.get(`/api/v1/exams?classId=${fixtures.classSevenId}`)
+      expect(res.status).toBe(200)
+      expect(res.body.data.total).toBe(0)
+    })
+
+    it("filters exam detail subjects to the teacher's own or assigned subjects", async () => {
+      const created = await createViaAdmin({ name: "Class 6A exam" })
+      const teacherDetail = await teacherAgent.get(`/api/v1/exams/${created.id}`)
+      expect(teacherDetail.status).toBe(200)
+      expect(teacherDetail.body.data.subjects).toHaveLength(1)
+      expect(teacherDetail.body.data.subjects[0].subjectCode).toBe("MAT")
+
+      const adminDetail = await adminAgent.get(`/api/v1/exams/${created.id}`)
+      expect(adminDetail.status).toBe(200)
+      expect(adminDetail.body.data.subjects).toHaveLength(2)
+    })
+
+    it("rejects detail for an exam outside the teacher's scope with 403", async () => {
+      const other = await createViaAdmin({
+        name: "Class 7 science",
+        examTypeId: fixtures.otherExamTypeId,
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjects: [
+          {
+            subjectId: fixtures.sciSubjectId,
+            teacherId: fixtures.teacherOtherId,
+            maxMarks: 50,
+            passMarks: 25,
+          },
+        ],
+      })
+      const res = await teacherAgent.get(`/api/v1/exams/${other.id}`)
+      expect(res.status).toBe(403)
+      expect(res.body.error.code).toBe("FORBIDDEN")
+    })
+
+    it("keeps school-wide admin reads", async () => {
+      const assigned = await createViaAdmin({ name: "Class 6A exam" })
+      const other = await createViaAdmin({
+        name: "Class 7 science",
+        examTypeId: fixtures.otherExamTypeId,
+        classId: fixtures.classSevenId,
+        sectionId: null,
+        subjects: [
+          {
+            subjectId: fixtures.sciSubjectId,
+            teacherId: fixtures.teacherOtherId,
+            maxMarks: 50,
+            passMarks: 25,
+          },
+        ],
+      })
+      const list = await adminAgent.get("/api/v1/exams?pageSize=50")
+      const ids = list.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(assigned.id)
+      expect(ids).toContain(other.id)
+      const detail = await adminAgent.get(`/api/v1/exams/${other.id}`)
+      expect(detail.status).toBe(200)
+    })
+  })
+
   describe("update (metadata)", () => {
     it("renames a draft exam and moves it to another section", async () => {
       const created = await adminAgent.post("/api/v1/exams").send(examPayload())
