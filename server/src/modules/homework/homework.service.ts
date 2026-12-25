@@ -9,6 +9,11 @@ import {
   validateTaskTargeting,
 } from "../tasks/task-validation.js"
 import { canTransitionTaskStatus, todayLocalDate } from "../tasks/task-rules.js"
+import {
+  resolveTaskReadScope,
+  scopeCoversTask,
+  taskScopeWhere,
+} from "../tasks/task.scope.js"
 import { toHomeworkListItem } from "./homework.mapper.js"
 import type {
   CreateHomeworkInput,
@@ -52,8 +57,10 @@ function buildListOrder(query: ListHomeworkQuery): Prisma.HomeworkOrderByWithRel
 export async function listHomework(
   query: ListHomeworkQuery,
   schoolId: string,
+  actor: ActorContext,
 ): Promise<HomeworkListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveTaskReadScope(prisma, actor)
 
   const where: Prisma.HomeworkWhereInput = { schoolId }
   if (query.academicSessionId) where.academicSessionId = query.academicSessionId
@@ -68,6 +75,14 @@ export async function listHomework(
     if (query.dueDateTo) where.dueDate.lte = new Date(`${query.dueDateTo}T23:59:59.999Z`)
   }
   if (query.search) where.title = { contains: query.search, mode: "insensitive" }
+  if (scope) {
+    const existingAnd = where.AND
+      ? Array.isArray(where.AND)
+        ? where.AND
+        : [where.AND]
+      : []
+    where.AND = [...existingAnd, taskScopeWhere(scope)]
+  }
 
   const page = query.page
   const pageSize = query.pageSize
@@ -90,13 +105,21 @@ export async function listHomework(
   }
 }
 
-export async function getHomeworkById(id: string, schoolId: string): Promise<HomeworkDetail> {
+export async function getHomeworkById(
+  id: string,
+  schoolId: string,
+  actor: ActorContext,
+): Promise<HomeworkDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveTaskReadScope(prisma, actor)
   const record = await prisma.homework.findFirst({
     where: { id, schoolId },
     include: DETAIL_INCLUDE,
   })
   if (!record) throw notFoundError("Homework not found")
+  if (!scopeCoversTask(scope, record)) {
+    throw forbiddenError("You can only view homework for your assigned classes and subjects")
+  }
   return toHomeworkListItem(record, todayLocalDate())
 }
 

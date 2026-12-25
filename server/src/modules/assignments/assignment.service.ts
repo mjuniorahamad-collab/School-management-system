@@ -9,6 +9,11 @@ import {
   validateTaskTargeting,
 } from "../tasks/task-validation.js"
 import { canTransitionTaskStatus, todayLocalDate } from "../tasks/task-rules.js"
+import {
+  resolveTaskReadScope,
+  scopeCoversTask,
+  taskScopeWhere,
+} from "../tasks/task.scope.js"
 import { toAssignmentListItem } from "./assignment.mapper.js"
 import type {
   CreateAssignmentInput,
@@ -52,8 +57,10 @@ function buildListOrder(query: ListAssignmentQuery): Prisma.AssignmentOrderByWit
 export async function listAssignments(
   query: ListAssignmentQuery,
   schoolId: string,
+  actor: ActorContext,
 ): Promise<AssignmentListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveTaskReadScope(prisma, actor)
 
   const where: Prisma.AssignmentWhereInput = { schoolId }
   if (query.academicSessionId) where.academicSessionId = query.academicSessionId
@@ -68,6 +75,14 @@ export async function listAssignments(
     if (query.dueDateTo) where.dueDate.lte = new Date(`${query.dueDateTo}T23:59:59.999Z`)
   }
   if (query.search) where.title = { contains: query.search, mode: "insensitive" }
+  if (scope) {
+    const existingAnd = where.AND
+      ? Array.isArray(where.AND)
+        ? where.AND
+        : [where.AND]
+      : []
+    where.AND = [...existingAnd, taskScopeWhere(scope)]
+  }
 
   const page = query.page
   const pageSize = query.pageSize
@@ -90,13 +105,21 @@ export async function listAssignments(
   }
 }
 
-export async function getAssignmentById(id: string, schoolId: string): Promise<AssignmentDetail> {
+export async function getAssignmentById(
+  id: string,
+  schoolId: string,
+  actor: ActorContext,
+): Promise<AssignmentDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveTaskReadScope(prisma, actor)
   const record = await prisma.assignment.findFirst({
     where: { id, schoolId },
     include: DETAIL_INCLUDE,
   })
   if (!record) throw notFoundError("Assignment not found")
+  if (!scopeCoversTask(scope, record)) {
+    throw forbiddenError("You can only view assignments for your assigned classes and subjects")
+  }
   return toAssignmentListItem(record, todayLocalDate())
 }
 
