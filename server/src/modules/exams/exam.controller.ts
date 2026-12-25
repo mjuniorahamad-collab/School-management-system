@@ -31,13 +31,13 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listExamsHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listExamQuerySchema, req.query, "Invalid exams query")
-  const { schoolId } = requireAuth(req)
-  res.json(ok(await examService.listExams(query, schoolId)))
+  const actor = requireAuth(req)
+  res.json(ok(await examService.listExams(query, actor.schoolId, actor)))
 }
 
 export const getExamHandler: RequestHandler = async (req, res) => {
-  const { schoolId } = requireAuth(req)
-  res.json(ok(await examService.getExamById(routeParam(req.params.id), schoolId)))
+  const actor = requireAuth(req)
+  res.json(ok(await examService.getExamById(routeParam(req.params.id), actor.schoolId, actor)))
 }
 
 export const getExamContextHandler: RequestHandler = async (req, res) => {
