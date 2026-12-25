@@ -10,6 +10,12 @@ import {
 } from "../tasks/task-validation.js"
 import { toExamListItem, toExamSubjectItem } from "./exam.mapper.js"
 import {
+  examScopeWhere,
+  resolveExamReadScope,
+  scopeCoversExam,
+  scopeCoversExamSubject,
+} from "./exam.scope.js"
+import {
   canArchiveExam,
   canPublishExam,
   type ExamStatus,
@@ -244,8 +250,13 @@ async function requireActingTeacherOnExam(
   return actingTeacherId
 }
 
-export async function listExams(query: ListExamQuery, schoolId: string): Promise<ExamListResult> {
+export async function listExams(
+  query: ListExamQuery,
+  schoolId: string,
+  actor: ActorContext,
+): Promise<ExamListResult> {
   const prisma = await requirePrisma()
+  const scope = await resolveExamReadScope(prisma, actor)
 
   const where: Prisma.ExamWhereInput = { schoolId }
   if (query.academicSessionId) where.academicSessionId = query.academicSessionId
@@ -254,6 +265,14 @@ export async function listExams(query: ListExamQuery, schoolId: string): Promise
   if (query.sectionId) where.sectionId = query.sectionId
   if (query.status) where.status = query.status
   if (query.search) where.name = { contains: query.search, mode: "insensitive" }
+  if (scope) {
+    const existingAnd = where.AND
+      ? Array.isArray(where.AND)
+        ? where.AND
+        : [where.AND]
+      : []
+    where.AND = [...existingAnd, examScopeWhere(scope)]
+  }
 
   const page = query.page
   const pageSize = query.pageSize
@@ -275,14 +294,27 @@ export async function listExams(query: ListExamQuery, schoolId: string): Promise
   }
 }
 
-export async function getExamById(id: string, schoolId: string): Promise<ExamDetail> {
+export async function getExamById(
+  id: string,
+  schoolId: string,
+  actor: ActorContext,
+): Promise<ExamDetail> {
   const prisma = await requirePrisma()
+  const scope = await resolveExamReadScope(prisma, actor)
   const record = await prisma.exam.findFirst({
     where: { id, schoolId },
     include: DETAIL_WITH_SUBJECTS_INCLUDE,
   })
   if (!record) throw notFoundError("Exam not found")
-  return { ...toExamListItem(record), subjects: record.subjects.map(toExamSubjectItem) }
+  if (!scopeCoversExam(scope, record)) {
+    throw forbiddenError("You can only view exams for your assigned classes and subjects")
+  }
+  return {
+    ...toExamListItem(record),
+    subjects: record.subjects
+      .filter((subject) => scopeCoversExamSubject(scope, subject))
+      .map(toExamSubjectItem),
+  }
 }
 
 export async function createExam(input: CreateExamInput, actor: ActorContext): Promise<ExamDetail> {
