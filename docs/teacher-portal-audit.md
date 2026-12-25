@@ -16,7 +16,7 @@ the API is authoritative.
 | Exams | `exams:*` | Writes (create/update/status/delete): scoped to own teacher rows (`isExamMarksScopedActor` + `requireActingTeacher`). List/detail reads: school-wide. | Partial |
 | Results | `results:*` | List/marks scoped to own subjects for TEACHER. | Scoped |
 | Attendance | `attendance:*` | TEACHER is scoped to `TeacherClass` assignments (`attendance.scope.ts`): list/register reads are filtered; detail, summary, record writes and register open/submit/verify reject unassigned classes. Admin/staff roles keep school-wide access. | Scoped |
-| Timetable | `timetable:*` | No teacher check; TEACHER holds view/create/update/delete, so can edit any entry. | Gap |
+| Timetable | `timetable:*` | Writes (create/update/delete/copy-day): scoped to the TEACHER's own teacher profile (`timetable.scope.ts`). A teacher cannot create, move, or delete another teacher's period, and copy-day only replaces their own periods. Reads stay school-wide. | Scoped (writes) |
 | Students | `students:view` | School-wide list/detail; no class/section restriction for TEACHER. | Gap (read) |
 | Library | `library:view` | School-wide read-only for TEACHER (issue/return are librarian-only). | OK for read-only portal |
 | Notices / Events | `notices:view`, `events:view` | School-wide read; teacher has view only. | OK for read-only portal |
@@ -27,10 +27,9 @@ the API is authoritative.
 
 ## Gaps that need work before Teacher Portal pages go live
 
-1. **Timetable** — TEACHER can create/update/delete any entry. For the portal,
-   the teacher view should be read-only and filtered by the acting teacher's
-   `teacherId`. Consider removing `timetable:create/update/delete` from TEACHER
-   or adding an ownership check in the service.
+1. **Timetable (read)** — writes are scoped to the teacher's own periods, but
+   the list/detail reads still return the whole school. For the portal, filter
+   the teacher view by the acting teacher's `teacherId`.
 2. **Students (read)** — list/detail is school-wide. For the portal, filter to
    students enrolled in the teacher's assigned classes/sections, or keep the
    page read-only with a clear notice until the API is filtered.
