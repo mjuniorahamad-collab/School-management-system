@@ -16,6 +16,7 @@ describe("validateTeacherForm (frontend, DOM-free)", () => {
       qualification: "",
       experience: "",
       joiningDate: "2026-01-15",
+      userId: "",
     })
     expect(errors).toEqual([])
   })
@@ -34,6 +35,7 @@ describe("validateTeacherForm (frontend, DOM-free)", () => {
       qualification: "",
       experience: "",
       joiningDate: "",
+      userId: "",
     })
     expect(errors).toEqual(
       expect.arrayContaining([
@@ -59,6 +61,7 @@ describe("validateTeacherForm (frontend, DOM-free)", () => {
       qualification: "",
       experience: "",
       joiningDate: "15/01/2026",
+      userId: "",
     })
     expect(errors).toEqual(
       expect.arrayContaining([
@@ -84,12 +87,14 @@ describe("teacherFormToPayload (frontend, DOM-free)", () => {
       qualification: "",
       experience: "",
       joiningDate: "2026-01-15",
+      userId: "",
     })
     expect(payload).toEqual({
       firstName: "Ada",
       gender: "FEMALE",
       designation: "Teacher",
       joiningDate: "2026-01-15",
+      userId: null,
     })
   })
 
@@ -107,6 +112,7 @@ describe("teacherFormToPayload (frontend, DOM-free)", () => {
       qualification: "MSc",
       experience: "12",
       joiningDate: "2026-01-15",
+      userId: "",
     })
     expect(payload).toMatchObject({
       middleName: "M",
@@ -134,7 +140,28 @@ describe("teacherFormToPayload (frontend, DOM-free)", () => {
       qualification: "",
       experience: "2.5",
       joiningDate: "2026-01-15",
+      userId: "",
     })
     expect(payload.experience).toBeUndefined()
+  })
+
+  it("maps a selected login account and sends null when unlinked", () => {
+    const base = {
+      firstName: "Ada",
+      middleName: "",
+      lastName: "",
+      gender: "FEMALE",
+      dateOfBirth: "",
+      email: "",
+      phone: "",
+      address: "",
+      designation: "Teacher",
+      qualification: "",
+      experience: "",
+      joiningDate: "2026-01-15",
+      userId: "",
+    }
+    expect(teacherFormToPayload({ ...base, userId: "user-123" }).userId).toBe("user-123")
+    expect(teacherFormToPayload({ ...base, userId: "" }).userId).toBeNull()
   })
 })
