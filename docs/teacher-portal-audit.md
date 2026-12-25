@@ -18,6 +18,7 @@ the API is authoritative.
 | Attendance | `attendance:*` | TEACHER is scoped to `TeacherClass` assignments (`attendance.scope.ts`): list/register reads are filtered; detail, summary, record writes and register open/submit/verify reject unassigned classes. Admin/staff roles keep school-wide access. | Scoped |
 | Timetable | `timetable:*` | Writes (create/update/delete/copy-day): scoped to the TEACHER's own teacher profile (`timetable.scope.ts`). A teacher cannot create, move, or delete another teacher's period, and copy-day only replaces their own periods. Reads (list/detail): scoped for TEACHER to their own periods plus entries for their assigned classes/sections (`TeacherClass`); out-of-scope detail returns 403. A whole-class entry applies to every section of that class. Admin/staff roles keep school-wide access. | Scoped |
 | Students | `students:view` | Reads (list/detail/meta/photo): scoped for TEACHER to students enrolled in their `TeacherClass` assignments (`student.scope.ts`), using the ACTIVE session when one exists. Detail enrollments are filtered to the assigned class/section in the active session, so history from other classes/sessions is never loaded. List, detail, meta dropdown options and photo serving reject out-of-scope students with 403. Admin/staff roles keep school-wide access. | Scoped (reads) |
+| Teacher self profile (`/teacher/me`) | authenticated session | `GET /teacher/me` returns only the caller's own linked `Teacher` profile (profile, subjects, class assignments), looked up by `{ schoolId, userId }` from the session (`teacher.scope.ts`). Unlinked accounts, including TEACHER users without a linked profile, get 403. | Scoped |
 | Library | `library:view` | School-wide read-only for TEACHER (issue/return are librarian-only). | OK for read-only portal |
 | Notices / Events | `notices:view`, `events:view` | School-wide read; teacher has view only. | OK for read-only portal |
 | Messages | `messages:view` | Participant-scoped conversations. | Scoped |
@@ -27,11 +28,13 @@ the API is authoritative.
 
 ## Gaps that need work before Teacher Portal pages go live
 
-1. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
-   Existing `GET /homework/context` and `GET /assignments/context` already
-   return the linked teacher id, name, subjects and classes for TEACHER actors.
-   A tiny `/teacher/me` (profile + assignments) will make the portal home and
-   timetable simpler.
+None. The self profile gap is closed:
+
+1. **Self profile endpoint (done)** — `GET /teacher/me` (`teacherSelfRouter`
+   mounted at `/teacher`) returns the authenticated user's linked Teacher
+   profile with subjects and class assignments. The lookup is pinned to
+   `{ schoolId, userId }` from the session, so no query parameter can read
+   another teacher. Unlinked accounts get 403.
 
 ## What is already safe to reuse
 

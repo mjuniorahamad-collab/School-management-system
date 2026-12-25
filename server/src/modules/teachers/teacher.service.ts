@@ -8,6 +8,7 @@ import type { CreateTeacherInput, ListTeachersQuery, UpdateTeacherInput } from "
 import { DETAIL_INCLUDE, mapTeacherDetail, mapTeacherListItem } from "./teacher.mapper.js"
 import type { TeacherDetail, TeacherListResult, TeacherMeta } from "./teacher.types.js"
 import { buildTeacherNumber } from "./teacher-number.js"
+import { requireSelfTeacherId } from "./teacher.scope.js"
 
 type PrismaClient = NonNullable<Awaited<ReturnType<typeof getPrisma>>>
 
@@ -95,6 +96,20 @@ export async function getTeacherById(id: string, schoolId: string): Promise<Teac
     include: DETAIL_INCLUDE,
   })
   if (!teacher) throw notFoundError("Teacher not found")
+  return mapTeacherDetail(teacher)
+}
+
+export async function getSelfTeacherProfile(
+  schoolId: string,
+  actor: AuthUser,
+): Promise<TeacherDetail> {
+  const prisma = await requirePrisma()
+  const teacherId = await requireSelfTeacherId(prisma, { schoolId, userId: actor.id })
+  const teacher = await prisma.teacher.findFirst({
+    where: { id: teacherId, schoolId },
+    include: DETAIL_INCLUDE,
+  })
+  if (!teacher) throw notFoundError("Teacher profile not found")
   return mapTeacherDetail(teacher)
 }
 

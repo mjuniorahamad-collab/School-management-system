@@ -30,6 +30,11 @@ export const getTeacherHandler: RequestHandler = async (req, res) => {
   res.json(ok(await teacherService.getTeacherById(routeParam(req.params.id), schoolId)))
 }
 
+export const getSelfTeacherHandler: RequestHandler = async (req, res) => {
+  const auth = requireAuth(req)
+  res.json(ok(await teacherService.getSelfTeacherProfile(auth.school.id, auth)))
+}
+
 export const createTeacherHandler: RequestHandler = async (req, res) => {
   const input = parseWithZod(createTeacherSchema, req.body, "Invalid teacher data")
   const auth = requireAuth(req)

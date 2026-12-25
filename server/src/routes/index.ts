@@ -7,6 +7,7 @@ import { classesRouter } from "../modules/classes/class.route.js"
 import { sectionsRouter } from "../modules/sections/section.route.js"
 import { subjectsRouter } from "../modules/subjects/subject.route.js"
 import { teachersRouter } from "../modules/teachers/teacher.route.js"
+import { teacherSelfRouter } from "../modules/teachers/teacher-self.route.js"
 import { staffRouter } from "../modules/staff/staff.route.js"
 import { usersRouter } from "../modules/users/user.route.js"
 import { rolesRouter } from "../modules/roles/role.route.js"
@@ -57,6 +58,7 @@ apiRouter.use("/classes", classesRouter)
 apiRouter.use("/sections", sectionsRouter)
 apiRouter.use("/subjects", subjectsRouter)
 apiRouter.use("/teachers", teachersRouter)
+apiRouter.use("/teacher", teacherSelfRouter)
 apiRouter.use("/staff", staffRouter)
 apiRouter.use("/users", usersRouter)
 apiRouter.use("/roles", rolesRouter)
