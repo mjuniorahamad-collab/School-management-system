@@ -17,7 +17,7 @@ the API is authoritative.
 | Results | `results:*` | List/marks scoped to own subjects for TEACHER. | Scoped |
 | Attendance | `attendance:*` | TEACHER is scoped to `TeacherClass` assignments (`attendance.scope.ts`): list/register reads are filtered; detail, summary, record writes and register open/submit/verify reject unassigned classes. Admin/staff roles keep school-wide access. | Scoped |
 | Timetable | `timetable:*` | Writes (create/update/delete/copy-day): scoped to the TEACHER's own teacher profile (`timetable.scope.ts`). A teacher cannot create, move, or delete another teacher's period, and copy-day only replaces their own periods. Reads stay school-wide. | Scoped (writes) |
-| Students | `students:view` | School-wide list/detail; no class/section restriction for TEACHER. | Gap (read) |
+| Students | `students:view` | Reads (list/detail/meta/photo): scoped for TEACHER to students enrolled in their `TeacherClass` assignments (`student.scope.ts`), using the ACTIVE session when one exists. Detail enrollments are filtered to the assigned class/section in the active session, so history from other classes/sessions is never loaded. List, detail, meta dropdown options and photo serving reject out-of-scope students with 403. Admin/staff roles keep school-wide access. | Scoped (reads) |
 | Library | `library:view` | School-wide read-only for TEACHER (issue/return are librarian-only). | OK for read-only portal |
 | Notices / Events | `notices:view`, `events:view` | School-wide read; teacher has view only. | OK for read-only portal |
 | Messages | `messages:view` | Participant-scoped conversations. | Scoped |
@@ -30,16 +30,13 @@ the API is authoritative.
 1. **Timetable (read)** — writes are scoped to the teacher's own periods, but
    the list/detail reads still return the whole school. For the portal, filter
    the teacher view by the acting teacher's `teacherId`.
-2. **Students (read)** — list/detail is school-wide. For the portal, filter to
-   students enrolled in the teacher's assigned classes/sections, or keep the
-   page read-only with a clear notice until the API is filtered.
-3. **Homework / Assignments (read)** — writes are safely scoped, but list and
+2. **Homework / Assignments (read)** — writes are safely scoped, but list and
    get-by-id return the whole school. Add a server-side teacher filter for
    TEACHER actors (or require the teacher to scope by their own classes).
-4. **Exams (read)** — list and get-by-id are school-wide; only writes are
+3. **Exams (read)** — list and get-by-id are school-wide; only writes are
    scoped. Filter the list/detail for TEACHER actors before the Exams page goes
    live.
-5. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
+4. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
    Existing `GET /homework/context` and `GET /assignments/context` already
    return the linked teacher id, name, subjects and classes for TEACHER actors.
    A tiny `/teacher/me` (profile + assignments) will make the portal home and
