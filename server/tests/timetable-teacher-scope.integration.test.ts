@@ -173,6 +173,9 @@ describe.skipIf(!TEST_DATABASE_URL)("Timetable teacher scope (integration)", () 
         joiningDate: new Date("2026-04-01T00:00:00.000Z"),
         status: "ACTIVE",
         userId: linkedUser.id,
+        teacherClasses: {
+          create: { classId: classAssigned.id, sectionId: sectionAssigned.id },
+        },
       },
     })
     fixtures.teacherLinkedId = linkedTeacher.id
@@ -353,6 +356,93 @@ describe.skipIf(!TEST_DATABASE_URL)("Timetable teacher scope (integration)", () 
     })
   })
 
+  describe("linked teacher reads", () => {
+    async function createEntry(overrides: {
+      dayOfWeek: string
+      periodSlotId: string
+      classId: string
+      sectionId: string | null
+      teacherId: string
+    }) {
+      return prisma.timetableEntry.create({
+        data: {
+          schoolId: fixtures.schoolId,
+          academicSessionId: fixtures.sessionId,
+          subjectId: fixtures.subjectId,
+          dayOfWeek: overrides.dayOfWeek as never,
+          periodSlotId: overrides.periodSlotId,
+          classId: overrides.classId,
+          sectionId: overrides.sectionId,
+          teacherId: overrides.teacherId,
+        },
+      })
+    }
+
+    it("lists own periods and assigned-class entries, but not other classes", async () => {
+      const assignedOther = await createEntry({
+        dayOfWeek: "TUESDAY",
+        periodSlotId: fixtures.secondPeriodSlotId,
+        classId: fixtures.classAssignedId,
+        sectionId: fixtures.sectionAssignedId,
+        teacherId: fixtures.teacherOtherId,
+      })
+      const res = await teacherAgent.get("/api/v1/timetable")
+      expect(res.status).toBe(200)
+      const ids = res.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(ownEntryId)
+      expect(ids).toContain(assignedOther.id)
+      expect(ids).not.toContain(otherEntryId)
+    })
+
+    it("includes the teacher's own period even outside assigned classes", async () => {
+      const ownElsewhere = await createEntry({
+        dayOfWeek: "TUESDAY",
+        periodSlotId: fixtures.secondPeriodSlotId,
+        classId: fixtures.classOtherId,
+        sectionId: fixtures.sectionOtherId,
+        teacherId: fixtures.teacherLinkedId,
+      })
+      const res = await teacherAgent.get("/api/v1/timetable")
+      expect(res.status).toBe(200)
+      const ids = res.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(ownEntryId)
+      expect(ids).toContain(ownElsewhere.id)
+      expect(ids).not.toContain(otherEntryId)
+    })
+
+    it("returns detail for own periods and assigned-class periods", async () => {
+      const assignedOther = await createEntry({
+        dayOfWeek: "TUESDAY",
+        periodSlotId: fixtures.secondPeriodSlotId,
+        classId: fixtures.classAssignedId,
+        sectionId: fixtures.sectionAssignedId,
+        teacherId: fixtures.teacherOtherId,
+      })
+      const own = await teacherAgent.get(`/api/v1/timetable/${ownEntryId}`)
+      expect(own.status).toBe(200)
+      expect(own.body.data.id).toBe(ownEntryId)
+      const assigned = await teacherAgent.get(`/api/v1/timetable/${assignedOther.id}`)
+      expect(assigned.status).toBe(200)
+      expect(assigned.body.data.id).toBe(assignedOther.id)
+    })
+
+    it("rejects detail for an entry outside assigned classes and not own with 403", async () => {
+      const res = await teacherAgent.get(`/api/v1/timetable/${otherEntryId}`)
+      expect(res.status).toBe(403)
+      expect(res.body.error.code).toBe("FORBIDDEN")
+    })
+
+    it("keeps admin list and detail school-wide", async () => {
+      const list = await adminAgent.get("/api/v1/timetable")
+      expect(list.status).toBe(200)
+      const ids = list.body.data.items.map((item: { id: string }) => item.id)
+      expect(ids).toContain(ownEntryId)
+      expect(ids).toContain(otherEntryId)
+      const detail = await adminAgent.get(`/api/v1/timetable/${otherEntryId}`)
+      expect(detail.status).toBe(200)
+    })
+  })
+
   describe("admin", () => {
     it("can create, update and delete any teacher's period", async () => {
       const created = await adminAgent
@@ -395,6 +485,15 @@ describe.skipIf(!TEST_DATABASE_URL)("Timetable teacher scope (integration)", () 
       })
       expect(res.status).toBe(403)
       expect(res.body.error.code).toBe("FORBIDDEN")
+    })
+
+    it("is blocked from listing and reading timetable entries", async () => {
+      const list = await unlinkedTeacherAgent.get("/api/v1/timetable")
+      expect(list.status).toBe(403)
+      expect(list.body.error.code).toBe("FORBIDDEN")
+      const detail = await unlinkedTeacherAgent.get(`/api/v1/timetable/${ownEntryId}`)
+      expect(detail.status).toBe(403)
+      expect(detail.body.error.code).toBe("FORBIDDEN")
     })
   })
 })

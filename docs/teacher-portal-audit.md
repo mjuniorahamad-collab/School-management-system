@@ -16,7 +16,7 @@ the API is authoritative.
 | Exams | `exams:*` | Writes (create/update/status/delete): scoped to own teacher rows (`isExamMarksScopedActor` + `requireActingTeacher`). Reads (list/detail): scoped for TEACHER to exams on their subject rows or for their `TeacherSubject` and `TeacherClass` assignments (`exam.scope.ts`); out-of-scope detail returns 403 and detail subject rows are filtered to the teacher's own/assigned subjects. Staff roles keep school-wide access. | Scoped |
 | Results | `results:*` | List/marks scoped to own subjects for TEACHER. | Scoped |
 | Attendance | `attendance:*` | TEACHER is scoped to `TeacherClass` assignments (`attendance.scope.ts`): list/register reads are filtered; detail, summary, record writes and register open/submit/verify reject unassigned classes. Admin/staff roles keep school-wide access. | Scoped |
-| Timetable | `timetable:*` | Writes (create/update/delete/copy-day): scoped to the TEACHER's own teacher profile (`timetable.scope.ts`). A teacher cannot create, move, or delete another teacher's period, and copy-day only replaces their own periods. Reads stay school-wide. | Scoped (writes) |
+| Timetable | `timetable:*` | Writes (create/update/delete/copy-day): scoped to the TEACHER's own teacher profile (`timetable.scope.ts`). A teacher cannot create, move, or delete another teacher's period, and copy-day only replaces their own periods. Reads (list/detail): scoped for TEACHER to their own periods plus entries for their assigned classes/sections (`TeacherClass`); out-of-scope detail returns 403. A whole-class entry applies to every section of that class. Admin/staff roles keep school-wide access. | Scoped |
 | Students | `students:view` | Reads (list/detail/meta/photo): scoped for TEACHER to students enrolled in their `TeacherClass` assignments (`student.scope.ts`), using the ACTIVE session when one exists. Detail enrollments are filtered to the assigned class/section in the active session, so history from other classes/sessions is never loaded. List, detail, meta dropdown options and photo serving reject out-of-scope students with 403. Admin/staff roles keep school-wide access. | Scoped (reads) |
 | Library | `library:view` | School-wide read-only for TEACHER (issue/return are librarian-only). | OK for read-only portal |
 | Notices / Events | `notices:view`, `events:view` | School-wide read; teacher has view only. | OK for read-only portal |
@@ -27,10 +27,7 @@ the API is authoritative.
 
 ## Gaps that need work before Teacher Portal pages go live
 
-1. **Timetable (read)** — writes are scoped to the teacher's own periods, but
-   the list/detail reads still return the whole school. For the portal, filter
-   the teacher view by the acting teacher's `teacherId`.
-2. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
+1. **Self profile endpoint** — there is no simple `GET /teacher/me` endpoint.
    Existing `GET /homework/context` and `GET /assignments/context` already
    return the linked teacher id, name, subjects and classes for TEACHER actors.
    A tiny `/teacher/me` (profile + assignments) will make the portal home and
