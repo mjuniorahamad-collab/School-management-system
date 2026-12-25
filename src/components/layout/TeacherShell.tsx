@@ -9,7 +9,7 @@ import { SidebarProvider } from "@/components/layout/SidebarProvider"
 import { SidebarBrand } from "@/components/layout/SidebarNav"
 import { RouteFallback } from "@/components/shared/RouteFallback"
 import { ThemeToggle } from "@/theme/ThemeToggle"
-import { findTeacherNavItem, teacherNavigationSections } from "@/routes/teacherNavigation"
+import { findTeacherNavItem, getVisibleTeacherNavSections } from "@/routes/teacherNavigation"
 import { getInitials } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -35,7 +35,7 @@ function formatRole(role: string): string {
 function TeacherNavLinks({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { can } = useAuth()
 
-  const sections = teacherNavigationSections
+  const sections = getVisibleTeacherNavSections()
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => !item.requiredPermission || can(item.requiredPermission)),

@@ -7,6 +7,7 @@ import { AuthContext } from "@/auth/context"
 import type { AuthContextValue } from "@/auth/context"
 import type { AuthUser } from "@/auth/types"
 import { TeacherShell } from "@/components/layout/TeacherShell"
+import { findTeacherNavItem, getAllTeacherNavItems, getVisibleTeacherNavSections } from "@/routes/teacherNavigation"
 import { ThemeProvider } from "@/theme/ThemeProvider"
 
 vi.mock("@/hooks/useBranding", () => ({
@@ -97,26 +98,48 @@ describe("TeacherShell", () => {
     cleanup()
   })
 
-  it("renders the teacher home and teacher navigation links", () => {
+  it("renders the teacher home and only the ready Home link", () => {
     renderShell()
     expect(screen.getByText("teacher home content")).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Teacher Portal" })).toBeTruthy()
-    expect(screen.getAllByRole("link", { name: /attendance/i }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole("link", { name: /homework/i }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: /^home$/i }).length).toBeGreaterThan(0)
+  })
+
+  it("hides all placeholder module links in the teacher navigation", () => {
+    renderShell()
+    const links = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "")
+    expect(links.filter((href) => href.startsWith("/teacher/"))).toEqual([])
+    for (const name of [
+      /timetable/i,
+      /attendance/i,
+      /homework/i,
+      /assignments/i,
+      /exams/i,
+      /results/i,
+      /students/i,
+      /notices/i,
+      /events/i,
+      /library/i,
+      /messages/i,
+      /notifications/i,
+    ]) {
+      expect(screen.queryByRole("link", { name })).toBeNull()
+    }
   })
 
   it("does not show admin dashboard links in the teacher navigation", () => {
     renderShell()
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "")
-    expect(links.every((href) => href === "" || href.startsWith("/teacher"))).toBe(true)
+    expect(links.every((href) => href === "" || href === "/teacher")).toBe(true)
     expect(screen.queryByRole("link", { name: /fees management/i })).toBeNull()
     expect(screen.queryByRole("link", { name: /users & roles/i })).toBeNull()
   })
 
-  it("hides nav items the user lacks permission for", () => {
-    renderShell({ ...TEACHER_USER, permissions: ["dashboard:view", "attendance:view"] })
-    expect(screen.getAllByRole("link", { name: /attendance/i }).length).toBeGreaterThan(0)
-    expect(screen.queryByRole("link", { name: /^homework$/i })).toBeNull()
+  it("only exposes ready pages through navigation helpers", () => {
+    expect(getAllTeacherNavItems().map((item) => item.path)).toEqual(["/teacher"])
+    expect(getVisibleTeacherNavSections().flatMap((section) => section.items.map((item) => item.path))).toEqual([
+      "/teacher",
+    ])
+    expect(findTeacherNavItem("/teacher/timetable")?.label).toBe("Timetable")
   })
 })

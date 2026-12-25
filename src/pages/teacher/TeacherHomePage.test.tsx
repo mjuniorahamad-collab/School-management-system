@@ -95,12 +95,13 @@ describe("TeacherHomePage", () => {
     expect(screen.getByText("7")).toBeTruthy()
   })
 
-  it("keeps the teacher module links on the home page", () => {
+  it("does not show placeholder module links on the home page", () => {
     renderPage()
 
-    expect(screen.getByRole("link", { name: /timetable/i })).toBeTruthy()
-    expect(screen.getByRole("link", { name: /attendance/i })).toBeTruthy()
-    expect(screen.getByRole("link", { name: /homework/i })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /timetable/i })).toBeNull()
+    expect(screen.queryByRole("link", { name: /attendance/i })).toBeNull()
+    expect(screen.queryByRole("link", { name: /homework/i })).toBeNull()
+    expect(screen.queryAllByRole("link")).toHaveLength(0)
   })
 
   it("shows empty states when no subjects or classes are assigned", () => {
@@ -115,10 +116,10 @@ describe("TeacherHomePage", () => {
 
     expect(screen.queryByText("My profile")).toBeNull()
     expect(screen.queryByText("Mathematics (MAT)")).toBeNull()
-    expect(screen.getByRole("link", { name: /timetable/i })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: /timetable/i })).toBeNull()
   })
 
-  it("shows an error state with a working retry", () => {
+  it("shows an error state with a retry", () => {
     const refetch = vi.fn()
     renderPage({ data: undefined, isError: true, refetch })
 

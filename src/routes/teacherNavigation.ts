@@ -16,10 +16,15 @@ import {
 
 import type { NavItem } from "@/types"
 
+export interface TeacherNavItem extends NavItem {
+  /** True while the route is still a placeholder page; hidden from menus. */
+  hidden?: boolean
+}
+
 export interface TeacherNavSection {
   id: string
   label: string
-  items: NavItem[]
+  items: TeacherNavItem[]
 }
 
 /**
@@ -43,36 +48,42 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/timetable",
         label: "Timetable",
         icon: CalendarClock,
+        hidden: true,
         requiredPermission: "timetable:view",
       },
       {
         path: "/teacher/attendance",
         label: "Attendance",
         icon: CalendarCheck2,
+        hidden: true,
         requiredPermission: "attendance:view",
       },
       {
         path: "/teacher/homework",
         label: "Homework",
         icon: NotebookPen,
+        hidden: true,
         requiredPermission: "homework:view",
       },
       {
         path: "/teacher/assignments",
         label: "Assignments",
         icon: ClipboardList,
+        hidden: true,
         requiredPermission: "assignments:view",
       },
       {
         path: "/teacher/exams",
         label: "Exams",
         icon: ClipboardCheck,
+        hidden: true,
         requiredPermission: "exams:view",
       },
       {
         path: "/teacher/results",
         label: "Results",
         icon: Award,
+        hidden: true,
         requiredPermission: "results:view",
       },
     ],
@@ -85,6 +96,7 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/students",
         label: "Students",
         icon: Users,
+        hidden: true,
         requiredPermission: "students:view",
       },
     ],
@@ -97,18 +109,21 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/notices",
         label: "Notices",
         icon: Megaphone,
+        hidden: true,
         requiredPermission: "notices:view",
       },
       {
         path: "/teacher/events",
         label: "Events",
         icon: CalendarDays,
+        hidden: true,
         requiredPermission: "events:view",
       },
       {
         path: "/teacher/library",
         label: "Library",
         icon: Library,
+        hidden: true,
         requiredPermission: "library:view",
       },
     ],
@@ -121,24 +136,38 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/messages",
         label: "Messages",
         icon: MessageSquare,
+        hidden: true,
         requiredPermission: "messages:view",
       },
       {
         path: "/teacher/notifications",
         label: "Notifications",
         icon: Bell,
+        hidden: true,
         requiredPermission: "notifications:view",
       },
     ],
   },
 ]
 
+/** Sections containing only ready pages, for the sidebar. */
+export function getVisibleTeacherNavSections(): TeacherNavSection[] {
+  return teacherNavigationSections
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => !item.hidden),
+    }))
+    .filter((section) => section.items.length > 0)
+}
+
+/** Ready nav items only, for home-page module cards. */
 export function getAllTeacherNavItems(): NavItem[] {
-  return teacherNavigationSections.flatMap((section) => section.items)
+  return teacherNavigationSections.flatMap((section) => section.items.filter((item) => !item.hidden))
 }
 
 export function findTeacherNavItem(pathname: string): NavItem | undefined {
-  const items = getAllTeacherNavItems()
+  // Hidden placeholder routes still need their title in the shell header.
+  const items = teacherNavigationSections.flatMap((section) => section.items)
   return (
     items.find((item) => item.path === pathname) ??
     items
