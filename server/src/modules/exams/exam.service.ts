@@ -42,6 +42,7 @@ const DETAIL_INCLUDE = {
   examType: { select: { code: true, name: true } },
   class: { select: { name: true } },
   section: { select: { name: true } },
+  subjects: { select: { teacherId: true } },
 } satisfies Prisma.ExamInclude
 
 const SUBJECT_INCLUDE = {
@@ -526,6 +527,18 @@ export async function updateExamSubjects(
     throw badRequestError("Subject list can only be changed while the exam is in draft")
   }
 
+  // A teacher may only replace subjects on an exam they are assigned to and
+  // only when no other teacher's subject rows would be removed.
+  const actingTeacherId = await requireActingTeacherOnExam(prisma, actor, id)
+  if (actingTeacherId) {
+    const otherTeacherRows = await prisma.examSubject.count({
+      where: { examId: id, teacherId: { not: actingTeacherId } },
+    })
+    if (otherTeacherRows > 0) {
+      throw forbiddenError("Teachers can only edit subjects when they are the only teacher assigned to this exam")
+    }
+  }
+
   const subjects = await validateExamSubjectRefs(prisma, {
     schoolId: actor.schoolId,
     subjects: input.subjects,
@@ -718,6 +731,7 @@ export async function getExamContext(
       subjects,
       classes: [...classById.values()],
       teachers: [{ id: actingTeacherId, name: teacherName(teacher.firstName, teacher.lastName) }],
+      teacherId: actingTeacherId,
     }
   }
 
@@ -754,6 +768,7 @@ export async function getExamContext(
       id: teacher.id,
       name: teacherName(teacher.firstName, teacher.lastName),
     })),
+    teacherId: null,
   }
 }
 
