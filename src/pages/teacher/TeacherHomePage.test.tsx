@@ -100,11 +100,12 @@ describe("TeacherHomePage", () => {
 
     expect(screen.getByRole("link", { name: /timetable/i })).toBeTruthy()
     expect(screen.getByRole("link", { name: /attendance/i })).toBeTruthy()
-    expect(screen.queryByRole("link", { name: /homework/i })).toBeNull()
-    expect(screen.queryByRole("link", { name: /assignments/i })).toBeNull()
+    expect(screen.getByRole("link", { name: /homework/i })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /assignments/i })).toBeTruthy()
     expect(screen.queryByRole("link", { name: /exams/i })).toBeNull()
     expect(screen.queryByRole("link", { name: /results/i })).toBeNull()
-    expect(screen.queryAllByRole("link")).toHaveLength(2)
+    expect(screen.queryByRole("link", { name: /students/i })).toBeNull()
+    expect(screen.queryAllByRole("link")).toHaveLength(4)
   })
 
   it("shows empty states when no subjects or classes are assigned", () => {
@@ -117,8 +118,8 @@ describe("TeacherHomePage", () => {
   it("shows a loading skeleton while the profile loads", () => {
     renderPage({ data: undefined, isPending: true })
 
-    expect(screen.queryByText("My profile")).toBeNull()
-    expect(screen.queryByText("Mathematics (MAT)")).toBeNull()
+    expect(screen.getByText("My profile")).toBeNull()
+    expect(screen.getByText("Mathematics (MAT)")).toBeNull()
   })
 
   it("shows an error state with a retry", () => {

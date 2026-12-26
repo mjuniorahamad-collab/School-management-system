@@ -98,23 +98,30 @@ describe("TeacherShell", () => {
     cleanup()
   })
 
-  it("renders the teacher home, Home link, and the ready Timetable and Attendance links", () => {
+  it("renders the teacher home and all ready module links", () => {
     renderShell()
     expect(screen.getByText("teacher home content")).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Teacher Portal" })).toBeTruthy()
     expect(screen.getAllByRole("link", { name: /^home$/i }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: /^timetable$/i }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: /^attendance$/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("link", { name: /^homework$/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("link", { name: /^assignments$/i }).length).toBeGreaterThan(0)
   })
 
   it("hides the remaining placeholder module links in the teacher navigation", () => {
     renderShell()
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "")
     const teacherModuleLinks = links.filter((href) => href.startsWith("/teacher/"))
-    expect(new Set(teacherModuleLinks)).toEqual(new Set(["/teacher/timetable", "/teacher/attendance"]))
+    expect(new Set(teacherModuleLinks)).toEqual(
+      new Set([
+        "/teacher/timetable",
+        "/teacher/attendance",
+        "/teacher/homework",
+        "/teacher/assignments",
+      ]),
+    )
     for (const name of [
-      /homework/i,
-      /assignments/i,
       /exams/i,
       /results/i,
       /students/i,
@@ -137,17 +144,18 @@ describe("TeacherShell", () => {
   })
 
   it("exposes only ready pages through navigation helpers", () => {
-    expect(getAllTeacherNavItems().map((item) => item.path)).toEqual([
+    const readyPaths = [
       "/teacher",
       "/teacher/timetable",
       "/teacher/attendance",
-    ])
-    expect(getVisibleTeacherNavSections().flatMap((section) => section.items.map((item) => item.path))).toEqual([
-      "/teacher",
-      "/teacher/timetable",
-      "/teacher/attendance",
-    ])
+      "/teacher/homework",
+      "/teacher/assignments",
+    ]
+    expect(getAllTeacherNavItems().map((item) => item.path)).toEqual(readyPaths)
+    expect(getVisibleTeacherNavSections().flatMap((section) => section.items.map((item) => item.path))).toEqual(readyPaths)
     expect(findTeacherNavItem("/teacher/timetable")?.label).toBe("Timetable")
     expect(findTeacherNavItem("/teacher/attendance")?.label).toBe("Attendance")
+    expect(findTeacherNavItem("/teacher/homework")?.label).toBe("Homework")
+    expect(findTeacherNavItem("/teacher/assignments")?.label).toBe("Assignments")
   })
 })
