@@ -39,6 +39,7 @@ export function TeacherExamsPage() {
   // returns only their own subjects, assigned classes and their own teacher
   // profile, so the form needs no admin lookups.
   const { data: context } = useExamContext()
+  const ownTeacherId = context?.teacherId ?? null
   const canCreate = can("exams:create") && Boolean(context?.teachers[0])
 
   const search = readParam("search")
@@ -87,6 +88,12 @@ export function TeacherExamsPage() {
   const canDelete = can("exams:delete")
   const canPublish = canEdit
 
+  // A teacher can manage an exam only when their own teacher profile is on at
+  // least one subject row. Other in-scope exams stay read-only. Admins viewing
+  // the portal (no teacherId in context) keep full actions.
+  const canManageItem = (exam: ExamListItem) =>
+    !ownTeacherId || (exam.teacherIds?.includes(ownTeacherId) ?? false)
+
   const publishMutation = usePublishExam()
   const archiveMutation = useArchiveExam()
   const deleteMutation = useDeleteExam()
@@ -120,6 +127,7 @@ export function TeacherExamsPage() {
             canEdit={canEdit}
             canPublish={canPublish}
             canDelete={canDelete}
+            canManageItem={canManageItem}
             onRetry={() => void refetch()}
             onView={setViewing}
             onEdit={(exam) => {
@@ -137,6 +145,7 @@ export function TeacherExamsPage() {
             canEdit={canEdit}
             canPublish={canPublish}
             canDelete={canDelete}
+            canManageItem={canManageItem}
             onRetry={() => void refetch()}
             onView={setViewing}
             onEdit={(exam) => {
@@ -182,7 +191,11 @@ export function TeacherExamsPage() {
           onOpenChange={(open) => {
             if (!open) setViewing(null)
           }}
-          canUpdateSubjects={canEdit}
+          canUpdateSubjects={
+            canEdit &&
+            Boolean(viewing && canManageItem(viewing)) &&
+            (!ownTeacherId || Boolean(viewing && (viewing.teacherIds?.length ?? 0) === 1))
+          }
         />
         <ConfirmDialog
           open={Boolean(deleting)}

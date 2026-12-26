@@ -18,6 +18,8 @@ interface ExaminationViewProps {
   onPublish: (exam: ExamListItem) => void
   onArchive: (exam: ExamListItem) => void
   onDelete: (exam: ExamListItem) => void
+  /** Optional per-item gate (for example, a teacher can only manage own exams). */
+  canManageItem?: (exam: ExamListItem) => boolean
 }
 
 export function ExaminationTable(props: ExaminationViewProps) {
@@ -65,7 +67,13 @@ export function ExaminationTable(props: ExaminationViewProps) {
                 </td>
                 {(props.canEdit || props.canPublish || props.canDelete) && (
                   <td className="px-4 py-3">
-                    <RowActions {...props} exam={exam} />
+                    <RowActions
+                      {...props}
+                      exam={exam}
+                      canEdit={props.canEdit && canManage(props.canManageItem, exam)}
+                      canPublish={props.canPublish && canManage(props.canManageItem, exam)}
+                      canDelete={props.canDelete && canManage(props.canManageItem, exam)}
+                    />
                   </td>
                 )}
               </tr>
@@ -106,7 +114,13 @@ export function ExaminationCards(props: ExaminationViewProps) {
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1">
-                <RowActions {...props} exam={exam} />
+                <RowActions
+                  {...props}
+                  exam={exam}
+                  canEdit={props.canEdit && canManage(props.canManageItem, exam)}
+                  canPublish={props.canPublish && canManage(props.canManageItem, exam)}
+                  canDelete={props.canDelete && canManage(props.canManageItem, exam)}
+                />
               </span>
             </span>
           </button>
@@ -114,6 +128,13 @@ export function ExaminationCards(props: ExaminationViewProps) {
       ))}
     </ul>
   )
+}
+
+function canManage(
+  gate: ((exam: ExamListItem) => boolean) | undefined,
+  exam: ExamListItem,
+): boolean {
+  return gate ? gate(exam) : true
 }
 
 function RowActions({

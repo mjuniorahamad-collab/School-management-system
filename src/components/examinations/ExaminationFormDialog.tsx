@@ -77,6 +77,7 @@ function ExaminationFormInner({
   })
 
   const { data: context } = useExamContext()
+  const isTeacherActor = Boolean(context?.teacherId)
   const sessions = context?.academicSessions ?? []
   const examTypes = context?.examTypes ?? []
   const subjects = context?.subjects ?? []
@@ -103,7 +104,17 @@ function ExaminationFormInner({
   }
 
   const handleClassChange = (value: string) => {
-    setForm((previous) => ({ ...previous, classId: value, sectionId: "" }))
+    setForm((previous) => {
+      const selected = classes.find((item) => item.id === value)
+      const sections = selected?.sections ?? []
+      return {
+        ...previous,
+        classId: value,
+        // A section-specific teacher can only target an assigned section; pick
+        // the first assigned one instead of the whole class.
+        sectionId: isTeacherActor && sections.length > 0 ? sections[0].id : "",
+      }
+    })
   }
 
   const setSubjectRow = (index: number, patch: Partial<ExamSubjectRow>) => {
@@ -234,10 +245,16 @@ function ExaminationFormInner({
             onValueChange={(value) => setField("sectionId", value === "whole" ? "" : value)}
           >
             <SelectTrigger className="w-full">
-              <SelectValue placeholder="Whole class" />
+              <SelectValue
+                placeholder={
+                  isTeacherActor && sectionOptions.length > 0 ? "Select section…" : "Whole class"
+                }
+              />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="whole">Whole class</SelectItem>
+              {(!isTeacherActor || sectionOptions.length === 0) && (
+                <SelectItem value="whole">Whole class</SelectItem>
+              )}
               {sectionOptions.map((section) => (
                 <SelectItem key={section.id} value={section.id}>
                   {section.name}
