@@ -19,13 +19,16 @@ async function requirePrisma(): Promise<PrismaClient> {
 export async function listEvents(
   query: ListEventsQuery,
   schoolId: string,
+  actorRoles: readonly string[] = [],
 ): Promise<EventListResult> {
   const prisma = await requirePrisma()
   const { page, pageSize } = query
+  const teacherOnly = actorRoles.length > 0 && actorRoles.every((role) => role === "TEACHER")
 
   const where: Prisma.EventWhereInput = { schoolId }
   if (query.category) where.category = query.category
-  if (query.status) where.status = query.status
+  if (teacherOnly) where.status = "SCHEDULED"
+  else if (query.status) where.status = query.status
   if (query.search) where.title = { contains: query.search, mode: "insensitive" }
   if (query.from || query.to) {
     where.AND = []
@@ -46,9 +49,16 @@ export async function listEvents(
   return { items: rows.map(toEventListItem), total }
 }
 
-export async function getEventById(id: string, schoolId: string): Promise<EventDetail> {
+export async function getEventById(
+  id: string,
+  schoolId: string,
+  actorRoles: readonly string[] = [],
+): Promise<EventDetail> {
   const prisma = await requirePrisma()
-  const event = await prisma.event.findFirst({ where: { id, schoolId } })
+  const teacherOnly = actorRoles.length > 0 && actorRoles.every((role) => role === "TEACHER")
+  const event = await prisma.event.findFirst({
+    where: { id, schoolId, ...(teacherOnly ? { status: "SCHEDULED" } : {}) },
+  })
   if (!event) throw notFoundError("Event not found")
   return toEventDetail(event)
 }

@@ -21,13 +21,13 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listEventsHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listEventsQuerySchema, req.query, "Invalid events list query")
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await eventService.listEvents(query, schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await eventService.listEvents(query, auth.school.id, auth.roles)))
 }
 
 export const getEventHandler: RequestHandler = async (req, res) => {
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await eventService.getEventById(routeParam(req.params.id), schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await eventService.getEventById(routeParam(req.params.id), auth.school.id, auth.roles)))
 }
 
 export const createEventHandler: RequestHandler = async (req, res) => {
