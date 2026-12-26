@@ -12,9 +12,17 @@ interface StudentsViewProps {
   isPending: boolean
   isError: boolean
   onRetry: () => void
+  /** Base path for the row detail link (admin vs teacher portal). */
+  detailBasePath?: string
 }
 
-export function StudentsTable({ items, isPending, isError, onRetry }: StudentsViewProps) {
+export function StudentsTable({
+  items,
+  isPending,
+  isError,
+  onRetry,
+  detailBasePath = "/students",
+}: StudentsViewProps) {
   const navigate = useNavigate()
 
   if (isPending) return <StudentsTableSkeleton />
@@ -64,7 +72,7 @@ export function StudentsTable({ items, isPending, isError, onRetry }: StudentsVi
               <tr
                 key={student.id}
                 className="cursor-pointer transition-colors hover:bg-muted/40"
-                onClick={() => navigate(`/students/${student.id}`)}
+                onClick={() => navigate(`${detailBasePath}/${student.id}`)}
               >
                 <td className="px-4 py-3">
                   <div className="flex items-center gap-3">
@@ -117,7 +125,13 @@ export function StudentsTable({ items, isPending, isError, onRetry }: StudentsVi
   )
 }
 
-export function StudentsCards({ items, isPending, isError, onRetry }: StudentsViewProps) {
+export function StudentsCards({
+  items,
+  isPending,
+  isError,
+  onRetry,
+  detailBasePath = "/students",
+}: StudentsViewProps) {
   const navigate = useNavigate()
 
   if (isPending) return <StudentsCardsSkeleton />
@@ -154,7 +168,7 @@ export function StudentsCards({ items, isPending, isError, onRetry }: StudentsVi
         <li key={student.id}>
           <button
             type="button"
-            onClick={() => navigate(`/students/${student.id}`)}
+            onClick={() => navigate(`${detailBasePath}/${student.id}`)}
             className="flex w-full items-center gap-3 rounded-xl bg-card p-4 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <StudentAvatar

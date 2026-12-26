@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { PageContainer } from "@/components/layout/PageContainer"
 import { StudentsCards, StudentsTable } from "@/components/students/StudentsTable"
 import { StudentsPagination } from "@/components/students/StudentsPagination"
@@ -18,6 +18,8 @@ function readParam(searchParams: URLSearchParams, key: string): string {
 }
 
 export function StudentsPage() {
+  const { pathname } = useLocation()
+  const detailBasePath = pathname.startsWith("/teacher") ? "/teacher/students" : "/students"
   const [searchParams, setSearchParams] = useSearchParams()
   const searchParamsRef = useRef(searchParams)
   useLayoutEffect(() => {
@@ -123,12 +125,14 @@ export function StudentsPage() {
           isPending={isPending}
           isError={isError}
           onRetry={() => void refetch()}
+          detailBasePath={detailBasePath}
         />
         <StudentsCards
           items={data?.items ?? []}
           isPending={isPending}
           isError={isError}
           onRetry={() => void refetch()}
+          detailBasePath={detailBasePath}
         />
 
         {data && !isPending && (

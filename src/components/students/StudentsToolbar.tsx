@@ -1,5 +1,5 @@
 import { Download, Plus, Search } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/auth/useAuth"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -43,6 +43,8 @@ export function StudentsToolbar({
   onSessionChange,
 }: StudentsToolbarProps) {
   const { can } = useAuth()
+  const { pathname } = useLocation()
+  const isTeacherPortal = pathname.startsWith("/teacher")
   const { data: meta } = useStudentsMeta()
 
   const selectedClass = meta?.classes.find((cls) => cls.id === classId)
@@ -71,7 +73,7 @@ export function StudentsToolbar({
               Export
             </a>
           </Button>
-          {can("students:create") && (
+          {!isTeacherPortal && can("students:create") && (
             <Button asChild>
               <Link to="/students/new">
                 <Plus className="size-4" aria-hidden="true" />
