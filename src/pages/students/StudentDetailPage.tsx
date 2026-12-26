@@ -1,5 +1,5 @@
 import { ArrowLeft, BadgeCheck, CalendarDays, Hash, Mail, MapPin, Pencil, Phone, Users } from "lucide-react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useLocation, useParams } from "react-router-dom"
 import { useAuth } from "@/auth/useAuth"
 import { PageContainer } from "@/components/layout/PageContainer"
 import { ProfilePhotoField } from "@/components/shared/ProfilePhotoField"
@@ -36,7 +36,11 @@ function DetailRow({
 
 export function StudentDetailPage() {
   const { id = "" } = useParams()
+  const { pathname } = useLocation()
   const { can } = useAuth()
+  const isTeacherPortal = pathname.startsWith("/teacher")
+  const backTo = isTeacherPortal ? "/teacher/students" : "/students"
+  const canEditStudent = can("students:update") && !isTeacherPortal
   const { data: student, isPending, isError, refetch } = useStudent(id)
   const { uploadPhoto, removePhoto, isUploading, isRemoving } = useStudentPhoto(id)
 
@@ -46,7 +50,7 @@ export function StudentDetailPage() {
     <PageContainer>
       <div className="flex items-center justify-between gap-2 print:hidden">
         <Button variant="ghost" size="sm" asChild>
-          <Link to="/students">
+          <Link to={backTo}>
             <ArrowLeft className="size-4" aria-hidden="true" />
             Back to students
           </Link>
@@ -58,7 +62,7 @@ export function StudentDetailPage() {
               Print profile
             </PrintButton>
           )}
-          {can("students:update") && student && (
+          {canEditStudent && student && (
             <Button variant="outline" size="sm" asChild>
               <Link to={`/students/${student.id}/edit`}>
                 <Pencil className="size-4" aria-hidden="true" />
@@ -91,7 +95,7 @@ export function StudentDetailPage() {
                 personId={student.id}
                 name={student.name}
                 photoUrl={student.photoUrl}
-                canEdit={can("students:update")}
+                canEdit={canEditStudent}
                 onUpload={uploadPhoto}
                 onRemove={removePhoto}
                 isUploading={isUploading}
