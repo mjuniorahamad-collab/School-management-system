@@ -59,16 +59,26 @@ export function TeacherAttendancePage() {
   const activeSession = sessions.find((session) => session.status === "ACTIVE") ?? sessions[0]
   const effectiveSessionId = academicSessionId || activeSession?.id || ""
 
+  // Teacher attendance is scoped to assigned sections, so auto-select the
+  // first assigned section instead of leaving the class-level "Whole class".
+  const effectiveSectionId = sections.some((section) => section.id === sectionId)
+    ? sectionId
+    : (sections[0]?.id ?? "")
+
   const canCreate = can("attendance:create")
   const canEdit = can("attendance:update")
   const canView = can("attendance:view")
 
   const studentsReady = Boolean(effectiveSessionId && classId)
   const { data: studentsData, isPending: studentsPending, isError: studentsError, refetch: refetchStudents } = useQuery({
-    queryKey: ["students", "for-attendance", effectiveSessionId, classId, sectionId],
+    queryKey: ["students", "for-attendance", effectiveSessionId, classId, effectiveSectionId],
     queryFn: () =>
       studentsService.list(
-        buildAttendanceRosterQuery({ academicSessionId: effectiveSessionId, classId, sectionId }),
+        buildAttendanceRosterQuery({
+          academicSessionId: effectiveSessionId,
+          classId,
+          sectionId: effectiveSectionId,
+        }),
       ),
     enabled: studentsReady,
   })
@@ -112,7 +122,7 @@ export function TeacherAttendancePage() {
       attendanceBulkMarkToPayload({
         academicSessionId: effectiveSessionId,
         classId,
-        sectionId: sectionId || null,
+        sectionId: effectiveSectionId || null,
         date,
         records: rows,
       }),
@@ -124,7 +134,7 @@ export function TeacherAttendancePage() {
   const summaryQuery = {
     academicSessionId: effectiveSessionId,
     classId,
-    sectionId: sectionId || undefined,
+    sectionId: effectiveSectionId || undefined,
     dateFrom: date,
     dateTo: date,
   }
@@ -134,7 +144,7 @@ export function TeacherAttendancePage() {
     useAttendanceRecords({
       academicSessionId: effectiveSessionId || undefined,
       classId: classId || undefined,
-      sectionId: sectionId || undefined,
+      sectionId: effectiveSectionId || undefined,
       dateFrom: date,
       dateTo: date,
     })
@@ -164,7 +174,7 @@ export function TeacherAttendancePage() {
               setSectionId("")
               setRows([])
             }}
-            sectionId={sectionId}
+            sectionId={effectiveSectionId}
             onSectionChange={(v) => {
               setSectionId(v)
               setRows([])
@@ -173,6 +183,7 @@ export function TeacherAttendancePage() {
             onDateChange={setDate}
             sections={sections}
             sessionOptions={sessions.map(({ id, name }) => ({ id, name }))}
+            requireSection
           />
         </div>
 
@@ -274,7 +285,7 @@ export function TeacherAttendancePage() {
               scope={{
                 academicSession: session?.name ?? effectiveSessionId,
                 className: records[0]?.className ?? classId,
-                sectionName: records[0]?.sectionName ?? (sectionId || "All sections"),
+                sectionName: records[0]?.sectionName ?? (effectiveSectionId || "All sections"),
                 date,
               }}
             />

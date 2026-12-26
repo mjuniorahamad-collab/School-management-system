@@ -24,6 +24,8 @@ interface AttendanceToolbarProps {
   sections: Array<{ id: string; name: string }>
   /** Preloaded sessions for roles that cannot call the admin session endpoint. */
   sessionOptions?: Array<{ id: string; name: string }>
+  /** True when attendance must be marked per section (teacher-scoped accounts). */
+  requireSection?: boolean
 }
 
 export function AttendanceToolbar({
@@ -37,6 +39,7 @@ export function AttendanceToolbar({
   onDateChange,
   sections,
   sessionOptions,
+  requireSection = false,
 }: AttendanceToolbarProps) {
   const { data: sessions } = useQuery({
     queryKey: ["academic-sessions", "options"],
@@ -103,7 +106,9 @@ export function AttendanceToolbar({
               <SelectValue placeholder="Whole class" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={""}>Whole class</SelectItem>
+              {!(requireSection && sections.length > 0) && (
+                <SelectItem value={""}>Whole class</SelectItem>
+              )}
               {sections.map((section) => (
                 <SelectItem key={section.id} value={section.id}>
                   {section.name}
