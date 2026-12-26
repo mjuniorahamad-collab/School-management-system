@@ -41,6 +41,8 @@ export interface ExamListItem {
   status: ExamStatus
   publishedAt: string | null
   finalizedAt: string | null
+  /** Teacher profiles assigned to at least one subject row on this exam. */
+  teacherIds?: string[]
   createdAt: string
   updatedAt: string
 }
@@ -109,6 +111,8 @@ export interface ExamContext {
   classes: ExamClassOption[]
   subjects: ExamSubjectOption[]
   teachers: ExamTeacherOption[]
+  /** Acting teacher profile for a TEACHER-role user; null for school-wide staff. */
+  teacherId?: string | null
 }
 
 export interface ExamsQuery {
