@@ -105,9 +105,12 @@ describe("TeacherHomePage", () => {
     expect(screen.getByRole("link", { name: /exams/i })).toBeTruthy()
     expect(screen.getByRole("link", { name: /results/i })).toBeTruthy()
     expect(screen.getByRole("link", { name: /students/i })).toBeTruthy()
-    expect(screen.queryByRole("link", { name: /notices/i })).toBeNull()
-    expect(screen.queryByRole("link", { name: /events/i })).toBeNull()
-    expect(screen.queryAllByRole("link")).toHaveLength(7)
+    expect(screen.getByRole("link", { name: /notices/i })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /events/i })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /library/i })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /messages/i })).toBeTruthy()
+    expect(screen.getByRole("link", { name: /notifications/i })).toBeTruthy()
+    expect(screen.queryAllByRole("link")).toHaveLength(12)
   })
 
   it("shows empty states when no subjects or classes are assigned", () => {

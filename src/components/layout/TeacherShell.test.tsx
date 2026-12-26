@@ -111,7 +111,7 @@ describe("TeacherShell", () => {
     expect(screen.getAllByRole("link", { name: /^results$/i }).length).toBeGreaterThan(0)
   })
 
-  it("hides the remaining placeholder module links in the teacher navigation", () => {
+  it("shows every ready teacher module link", () => {
     renderShell()
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "")
     const teacherModuleLinks = links.filter((href) => href.startsWith("/teacher/"))
@@ -124,17 +124,13 @@ describe("TeacherShell", () => {
         "/teacher/exams",
         "/teacher/results",
         "/teacher/students",
+        "/teacher/notices",
+        "/teacher/events",
+        "/teacher/library",
+        "/teacher/messages",
+        "/teacher/notifications",
       ]),
     )
-    for (const name of [
-      /notices/i,
-      /events/i,
-      /library/i,
-      /messages/i,
-      /notifications/i,
-    ]) {
-      expect(screen.queryByRole("link", { name })).toBeNull()
-    }
   })
 
   it("does not show admin dashboard links in the teacher navigation", () => {
@@ -155,6 +151,11 @@ describe("TeacherShell", () => {
       "/teacher/exams",
       "/teacher/results",
       "/teacher/students",
+      "/teacher/notices",
+      "/teacher/events",
+      "/teacher/library",
+      "/teacher/messages",
+      "/teacher/notifications",
     ]
     expect(getAllTeacherNavItems().map((item) => item.path)).toEqual(readyPaths)
     expect(getVisibleTeacherNavSections().flatMap((section) => section.items.map((item) => item.path))).toEqual(readyPaths)
@@ -165,5 +166,10 @@ describe("TeacherShell", () => {
     expect(findTeacherNavItem("/teacher/exams")?.label).toBe("Exams")
     expect(findTeacherNavItem("/teacher/results")?.label).toBe("Results")
     expect(findTeacherNavItem("/teacher/students")?.label).toBe("Students")
+    expect(findTeacherNavItem("/teacher/notices")?.label).toBe("Notices")
+    expect(findTeacherNavItem("/teacher/events")?.label).toBe("Events")
+    expect(findTeacherNavItem("/teacher/library")?.label).toBe("Library")
+    expect(findTeacherNavItem("/teacher/messages")?.label).toBe("Messages")
+    expect(findTeacherNavItem("/teacher/notifications")?.label).toBe("Notifications")
   })
 })
