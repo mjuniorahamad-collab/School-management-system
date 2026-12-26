@@ -21,13 +21,13 @@ function routeParam(value: string | string[] | undefined): string {
 
 export const listNoticesHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(listNoticesQuerySchema, req.query, "Invalid notices list query")
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await noticeService.listNotices(query, schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await noticeService.listNotices(query, auth.school.id, auth.roles)))
 }
 
 export const getNoticeHandler: RequestHandler = async (req, res) => {
-  const schoolId = requireAuth(req).school.id
-  res.json(ok(await noticeService.getNoticeById(routeParam(req.params.id), schoolId)))
+  const auth = requireAuth(req)
+  res.json(ok(await noticeService.getNoticeById(routeParam(req.params.id), auth.school.id, auth.roles)))
 }
 
 export const createNoticeHandler: RequestHandler = async (req, res) => {

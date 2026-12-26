@@ -20,12 +20,15 @@ async function requirePrisma(): Promise<PrismaClient> {
 export async function listNotices(
   query: ListNoticesQuery,
   schoolId: string,
+  actorRoles: readonly string[] = [],
 ): Promise<NoticeListResult> {
   const prisma = await requirePrisma()
   const { page, pageSize } = query
+  const teacherOnly = actorRoles.length > 0 && actorRoles.every((role) => role === "TEACHER")
 
   const where: Prisma.NoticeWhereInput = { schoolId }
-  if (query.status) where.status = query.status
+  if (teacherOnly) where.status = "PUBLISHED"
+  else if (query.status) where.status = query.status
   if (query.audience) where.audience = query.audience
   if (query.search) {
     where.OR = [
@@ -47,9 +50,16 @@ export async function listNotices(
   return { items: rows.map(toNoticeListItem), total }
 }
 
-export async function getNoticeById(id: string, schoolId: string): Promise<NoticeDetail> {
+export async function getNoticeById(
+  id: string,
+  schoolId: string,
+  actorRoles: readonly string[] = [],
+): Promise<NoticeDetail> {
   const prisma = await requirePrisma()
-  const notice = await prisma.notice.findFirst({ where: { id, schoolId } })
+  const teacherOnly = actorRoles.length > 0 && actorRoles.every((role) => role === "TEACHER")
+  const notice = await prisma.notice.findFirst({
+    where: { id, schoolId, ...(teacherOnly ? { status: "PUBLISHED" } : {}) },
+  })
   if (!notice) throw notFoundError("Notice not found")
   return toNoticeDetail(notice)
 }
