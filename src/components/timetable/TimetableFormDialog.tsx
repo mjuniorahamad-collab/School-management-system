@@ -35,16 +35,50 @@ import { TIMETABLE_DAY_LABELS } from "@/types/timetable"
 import type { TimetableDay } from "@/types/timetable"
 import type { TimetableEntryListItem } from "@/types/timetable"
 
+/** Preloaded dropdown data for roles that cannot call the admin option endpoints. */
+export interface TimetableFormLookups {
+  sessions: Array<{ id: string; name: string }>
+  classes: Array<{ id: string; name: string; sections: Array<{ id: string; name: string }> }>
+  subjects: Array<{ id: string; name: string }>
+  teachers: Array<{ id: string; name: string }>
+}
+
 interface TimetableFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   editing: TimetableEntryListItem | null
+  lookups?: TimetableFormLookups
+  initialAcademicSessionId?: string
+  initialClassId?: string
+  initialTeacherId?: string
+  /** True for teacher accounts: the only selectable teacher is their own profile. */
+  lockTeacher?: boolean
 }
 
-export function TimetableFormDialog({ open, onOpenChange, editing }: TimetableFormDialogProps) {
+export function TimetableFormDialog({
+  open,
+  onOpenChange,
+  editing,
+  lookups,
+  initialAcademicSessionId,
+  initialClassId,
+  initialTeacherId,
+  lockTeacher = false,
+}: TimetableFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {open && <Content key={editing?.id ?? "new"} editing={editing} onOpenChange={onOpenChange} />}
+      {open && (
+        <Content
+          key={editing?.id ?? "new"}
+          editing={editing}
+          onOpenChange={onOpenChange}
+          lookups={lookups}
+          initialAcademicSessionId={initialAcademicSessionId}
+          initialClassId={initialClassId}
+          initialTeacherId={initialTeacherId}
+          lockTeacher={lockTeacher}
+        />
+      )}
     </Dialog>
   )
 }
@@ -52,9 +86,19 @@ export function TimetableFormDialog({ open, onOpenChange, editing }: TimetableFo
 function Content({
   editing,
   onOpenChange,
+  lookups,
+  initialAcademicSessionId,
+  initialClassId,
+  initialTeacherId,
+  lockTeacher,
 }: {
   editing: TimetableEntryListItem | null
   onOpenChange: (open: boolean) => void
+  lookups?: TimetableFormLookups
+  initialAcademicSessionId?: string
+  initialClassId?: string
+  initialTeacherId?: string
+  lockTeacher: boolean
 }) {
   const [form, setForm] = useState<TimetableFormValue>(() =>
     editing
@@ -67,30 +111,40 @@ function Content({
           subjectId: editing.subjectId,
           teacherId: editing.teacherId,
         }
-      : defaultTimetableForm(),
+      : {
+          ...defaultTimetableForm(),
+          academicSessionId: initialAcademicSessionId ?? "",
+          classId: initialClassId ?? "",
+          teacherId: initialTeacherId ?? "",
+        },
   )
 
-  // Load reference data for dropdowns.
+  // Load reference data for dropdowns. Callers that pass `lookups` skip the
+  // admin option endpoints entirely (teacher role scoping).
   const { data: sessions } = useQuery({
     queryKey: ["academic-sessions", "options"],
     queryFn: () => academicSessionsService.list({}),
+    enabled: !lookups,
   })
   const { data: classes } = useQuery({
     queryKey: ["classes", "options"],
     queryFn: () => classesService.list({}),
+    enabled: !lookups,
   })
   const { data: sections } = useQuery({
     queryKey: ["sections", "by-class", form.classId],
     queryFn: () => (form.classId ? sectionsService.list({ classId: form.classId }) : Promise.resolve({ items: [], total: 0 })),
-    enabled: Boolean(form.classId),
+    enabled: !lookups && Boolean(form.classId),
   })
   const { data: subjects } = useQuery({
     queryKey: ["subjects", "options"],
     queryFn: () => subjectsService.list({}),
+    enabled: !lookups,
   })
   const { data: teachers } = useQuery({
     queryKey: ["teachers", "options"],
     queryFn: () => teachersService.list({}),
+    enabled: !lookups,
   })
   const { data: periodSlots } = useQuery({
     queryKey: ["period-slots", "options"],
@@ -126,7 +180,15 @@ function Content({
     }
   }
 
-  const selectedSections = sections?.items ?? []
+  const sessionItems = lookups ? lookups.sessions : (sessions?.items ?? [])
+  const classItems = lookups
+    ? lookups.classes.map(({ id, name }) => ({ id, name }))
+    : (classes?.items ?? [])
+  const selectedSections = lookups
+    ? (lookups.classes.find((cls) => cls.id === form.classId)?.sections ?? [])
+    : (sections?.items ?? [])
+  const subjectItems = lookups ? lookups.subjects : (subjects?.items ?? [])
+  const teacherItems = lookups ? lookups.teachers : (teachers?.items ?? [])
   const selectedClassHasSections = selectedSections.length > 0
 
   return (
@@ -151,7 +213,7 @@ function Content({
                 <SelectValue placeholder="Select session…" />
               </SelectTrigger>
               <SelectContent>
-                {(sessions?.items ?? []).map((session) => (
+                {sessionItems.map((session) => (
                   <SelectItem key={session.id} value={session.id}>
                     {session.name}
                   </SelectItem>
@@ -211,7 +273,7 @@ function Content({
                     <SelectValue placeholder="Select class…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(classes?.items ?? []).map((cls) => (
+                    {classItems.map((cls) => (
                       <SelectItem key={cls.id} value={cls.id}>
                         {cls.name}
                       </SelectItem>
@@ -252,7 +314,7 @@ function Content({
                     <SelectValue placeholder="Select subject…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(subjects?.items ?? []).map((subject) => (
+                    {subjectItems.map((subject) => (
                       <SelectItem key={subject.id} value={subject.id}>
                         {subject.name}
                       </SelectItem>
@@ -266,12 +328,13 @@ function Content({
                 <Select
                   value={form.teacherId}
                   onValueChange={(value) => setField("teacherId", value)}
+                  disabled={lockTeacher}
                 >
                   <SelectTrigger id="timetable-teacher" className="w-full">
                     <SelectValue placeholder="Select teacher…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {(teachers?.items ?? []).map((teacher) => (
+                    {teacherItems.map((teacher) => (
                       <SelectItem key={teacher.id} value={teacher.id}>
                         {teacher.name}
                       </SelectItem>
