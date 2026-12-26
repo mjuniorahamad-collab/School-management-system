@@ -22,6 +22,8 @@ interface AttendanceToolbarProps {
   date: string
   onDateChange: (value: string) => void
   sections: Array<{ id: string; name: string }>
+  /** Preloaded sessions for roles that cannot call the admin session endpoint. */
+  sessionOptions?: Array<{ id: string; name: string }>
 }
 
 export function AttendanceToolbar({
@@ -34,16 +36,19 @@ export function AttendanceToolbar({
   date,
   onDateChange,
   sections,
+  sessionOptions,
 }: AttendanceToolbarProps) {
   const { data: sessions } = useQuery({
     queryKey: ["academic-sessions", "options"],
     queryFn: () => academicSessionsService.list({}),
+    enabled: !sessionOptions,
   })
   const { data: meta } = useQuery({
     queryKey: ["students", "meta"],
     queryFn: () => studentsService.meta(),
   })
 
+  const sessionItems = sessionOptions ?? sessions?.items ?? []
   const classes = meta?.classes ?? []
 
   return (
@@ -56,13 +61,13 @@ export function AttendanceToolbar({
               <SelectValue placeholder="Select session" />
             </SelectTrigger>
             <SelectContent>
-              {(sessions?.items ?? []).length === 0 && (
+              {sessionItems.length === 0 && (
                 <div className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                   Loading sessions…
                 </div>
               )}
-              {(sessions?.items ?? []).map((session) => (
+              {sessionItems.map((session) => (
                 <SelectItem key={session.id} value={session.id}>
                   {session.name}
                 </SelectItem>

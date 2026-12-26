@@ -26,6 +26,9 @@ interface TimetableToolbarProps {
   sections: Array<{ id: string; name: string }>
   canCreate: boolean
   onCreateClick: () => void
+  /** Preloaded options for roles that cannot call the admin session/class endpoints. */
+  sessionOptions?: Array<{ id: string; name: string }>
+  classOptions?: Array<{ id: string; name: string }>
 }
 
 export function TimetableToolbar({
@@ -40,18 +43,22 @@ export function TimetableToolbar({
   sections,
   canCreate,
   onCreateClick,
+  sessionOptions,
+  classOptions,
 }: TimetableToolbarProps) {
   const { data: sessions } = useQuery({
     queryKey: ["academic-sessions", "options"],
     queryFn: () => academicSessionsService.list({}),
+    enabled: !sessionOptions,
   })
   const { data: classes } = useQuery({
     queryKey: ["classes", "options"],
     queryFn: () => classesService.list({}),
+    enabled: !classOptions,
   })
 
-  const sessionItems = sessions?.items ?? []
-  const classItems = classes?.items ?? []
+  const sessionItems = sessionOptions ?? sessions?.items ?? []
+  const classItems = classOptions ?? classes?.items ?? []
 
   return (
     <div className="flex flex-col gap-3">
