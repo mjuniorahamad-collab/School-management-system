@@ -12,11 +12,15 @@ const QUERY_KEYS = {
   list: (query: AcademicSessionsQuery) => ["academic-sessions", "list", query] as const,
 }
 
-export function useAcademicSessions(query: AcademicSessionsQuery) {
+export function useAcademicSessions(
+  query: AcademicSessionsQuery,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: QUERY_KEYS.list(query),
     queryFn: () => academicSessionsService.list(query),
     placeholderData: (previous) => previous,
+    enabled: options.enabled ?? true,
   })
 }
 

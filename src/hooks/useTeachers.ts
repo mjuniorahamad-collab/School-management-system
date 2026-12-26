@@ -12,11 +12,12 @@ const QUERY_KEYS = {
   me: ["teachers", "me"] as const,
 }
 
-export function useTeachers(query: TeachersQuery) {
+export function useTeachers(query: TeachersQuery, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: QUERY_KEYS.list(query),
     queryFn: () => teachersService.list(query),
     placeholderData: (previous) => previous,
+    enabled: options.enabled ?? true,
   })
 }
 
