@@ -6,6 +6,7 @@ export type ExamWithIncludes = Exam & {
   examType: { code: string; name: string }
   class: { name: string }
   section: { name: string } | null
+  subjects: { teacherId: string }[]
 }
 
 export type ExamSubjectWithIncludes = ExamSubject & {
@@ -40,6 +41,7 @@ export function toExamListItem(item: ExamWithIncludes): ExamListItem {
     status: item.status,
     publishedAt: item.publishedAt?.toISOString() ?? null,
     finalizedAt: item.finalizedAt?.toISOString() ?? null,
+    teacherIds: [...new Set(item.subjects.map((subject) => subject.teacherId))],
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
   }
