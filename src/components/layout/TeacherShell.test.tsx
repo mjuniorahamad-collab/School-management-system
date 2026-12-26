@@ -108,6 +108,7 @@ describe("TeacherShell", () => {
     expect(screen.getAllByRole("link", { name: /^homework$/i }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: /^assignments$/i }).length).toBeGreaterThan(0)
     expect(screen.getAllByRole("link", { name: /^exams$/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("link", { name: /^results$/i }).length).toBeGreaterThan(0)
   })
 
   it("hides the remaining placeholder module links in the teacher navigation", () => {
@@ -121,11 +122,11 @@ describe("TeacherShell", () => {
         "/teacher/homework",
         "/teacher/assignments",
         "/teacher/exams",
+        "/teacher/results",
+        "/teacher/students",
       ]),
     )
     for (const name of [
-      /results/i,
-      /students/i,
       /notices/i,
       /events/i,
       /library/i,
@@ -152,6 +153,8 @@ describe("TeacherShell", () => {
       "/teacher/homework",
       "/teacher/assignments",
       "/teacher/exams",
+      "/teacher/results",
+      "/teacher/students",
     ]
     expect(getAllTeacherNavItems().map((item) => item.path)).toEqual(readyPaths)
     expect(getVisibleTeacherNavSections().flatMap((section) => section.items.map((item) => item.path))).toEqual(readyPaths)
@@ -160,5 +163,7 @@ describe("TeacherShell", () => {
     expect(findTeacherNavItem("/teacher/homework")?.label).toBe("Homework")
     expect(findTeacherNavItem("/teacher/assignments")?.label).toBe("Assignments")
     expect(findTeacherNavItem("/teacher/exams")?.label).toBe("Exams")
+    expect(findTeacherNavItem("/teacher/results")?.label).toBe("Results")
+    expect(findTeacherNavItem("/teacher/students")?.label).toBe("Students")
   })
 })
