@@ -145,6 +145,12 @@ const ActivatePortalPage = lazy(() =>
 const TeacherHomePage = lazy(() =>
   import("@/pages/teacher/TeacherHomePage").then((m) => ({ default: m.TeacherHomePage })),
 )
+const TeacherTimetablePage = lazy(() =>
+  import("@/pages/teacher/TeacherTimetablePage").then((m) => ({ default: m.TeacherTimetablePage })),
+)
+const TeacherAttendancePage = lazy(() =>
+  import("@/pages/teacher/TeacherAttendancePage").then((m) => ({ default: m.TeacherAttendancePage })),
+)
 const TeacherPlaceholderPage = lazy(() =>
   import("@/pages/teacher/TeacherPlaceholderPage").then((m) => ({
     default: m.TeacherPlaceholderPage,
@@ -185,8 +191,8 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <TeacherHomePage /> },
-      { path: "timetable", element: <TeacherPlaceholderPage /> },
-      { path: "attendance", element: <TeacherPlaceholderPage /> },
+      { path: "timetable", element: <TeacherTimetablePage /> },
+      { path: "attendance", element: <TeacherAttendancePage /> },
       { path: "homework", element: <TeacherPlaceholderPage /> },
       { path: "assignments", element: <TeacherPlaceholderPage /> },
       { path: "exams", element: <TeacherPlaceholderPage /> },
