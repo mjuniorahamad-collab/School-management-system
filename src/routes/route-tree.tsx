@@ -160,11 +160,6 @@ const TeacherAssignmentsPage = lazy(() =>
 const TeacherExamsPage = lazy(() =>
   import("@/pages/teacher/TeacherExamsPage").then((m) => ({ default: m.TeacherExamsPage })),
 )
-const TeacherPlaceholderPage = lazy(() =>
-  import("@/pages/teacher/TeacherPlaceholderPage").then((m) => ({
-    default: m.TeacherPlaceholderPage,
-  })),
-)
 
 const DASHBOARD_PATH = "/dashboard"
 
@@ -208,11 +203,11 @@ export const router = createBrowserRouter([
       { path: "results", element: <ResultsPage /> },
       { path: "students", element: <StudentsPage /> },
       { path: "students/:id", element: <StudentDetailPage /> },
-      { path: "notices", element: <TeacherPlaceholderPage /> },
-      { path: "events", element: <TeacherPlaceholderPage /> },
-      { path: "library", element: <TeacherPlaceholderPage /> },
-      { path: "messages", element: <TeacherPlaceholderPage /> },
-      { path: "notifications", element: <TeacherPlaceholderPage /> },
+      { path: "notices", element: <NoticesPage /> },
+      { path: "events", element: <EventsPage /> },
+      { path: "library", element: <LibraryPage /> },
+      { path: "messages", element: <MessagesPage /> },
+      { path: "notifications", element: <NotificationsPage /> },
     ],
   },
   {
