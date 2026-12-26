@@ -15,12 +15,20 @@ import {
 } from "@/components/ui/dropdown-menu"
 
 export function MessagesMenu() {
-  const { user, can } = useAuth()
+  const { can } = useAuth()
+
+  // Gate before mounting the hook-bearing content: roles without messages:view
+  // (for example parent/student portal users) must not fire the messages API.
+  if (!can("messages:view")) return null
+
+  return <MessagesMenuContent />
+}
+
+function MessagesMenuContent() {
+  const { user } = useAuth()
   const navigate = useNavigate()
   const { data: unread } = useUnreadCount()
   const { data: previews } = useConversations({ page: 1, pageSize: 5 })
-
-  if (!can("messages:view")) return null
 
   const totalUnread = unread?.total ?? 0
 
