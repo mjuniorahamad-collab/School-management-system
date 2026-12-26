@@ -18,6 +18,8 @@ interface AssignmentsViewProps {
   onEdit: (assignment: AssignmentListItem) => void
   onPublish: (assignment: AssignmentListItem) => void
   onDelete: (assignment: AssignmentListItem) => void
+  /** Optional per-item gate (for example, a teacher can only manage own assignments). */
+  canManageItem?: (assignment: AssignmentListItem) => boolean
 }
 
 export function AssignmentsTable(props: AssignmentsViewProps) {
@@ -75,7 +77,13 @@ export function AssignmentsTable(props: AssignmentsViewProps) {
                 </td>
                 {(props.canEdit || props.canPublish || props.canDelete) && (
                   <td className="px-4 py-3">
-                    <RowActions {...props} assignment={assignment} />
+                    <RowActions
+                      {...props}
+                      assignment={assignment}
+                      canEdit={props.canEdit && canManage(props.canManageItem, assignment)}
+                      canPublish={props.canPublish && canManage(props.canManageItem, assignment)}
+                      canDelete={props.canDelete && canManage(props.canManageItem, assignment)}
+                    />
                   </td>
                 )}
               </tr>
@@ -124,7 +132,13 @@ export function AssignmentsCards(props: AssignmentsViewProps) {
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1">
-                <RowActions {...props} assignment={assignment} />
+                <RowActions
+                  {...props}
+                  assignment={assignment}
+                  canEdit={props.canEdit && canManage(props.canManageItem, assignment)}
+                  canPublish={props.canPublish && canManage(props.canManageItem, assignment)}
+                  canDelete={props.canDelete && canManage(props.canManageItem, assignment)}
+                />
               </span>
             </span>
           </button>
@@ -132,6 +146,13 @@ export function AssignmentsCards(props: AssignmentsViewProps) {
       ))}
     </ul>
   )
+}
+
+function canManage(
+  gate: ((assignment: AssignmentListItem) => boolean) | undefined,
+  assignment: AssignmentListItem,
+): boolean {
+  return gate ? gate(assignment) : true
 }
 
 function RowActions({

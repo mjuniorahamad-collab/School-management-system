@@ -25,13 +25,20 @@ import type { AssignmentFormValue } from "@/lib/assignmentsFormRules"
 import { CREATABLE_TASK_STATUSES, TASK_STATUS_OPTIONS, TASK_STATUS_LABELS } from "@/types/homework"
 import type { AssignmentListItem } from "@/types/assignments"
 
+/** Preloaded options for teacher-scoped accounts that cannot call admin lookups. */
+export interface AssignmentsFormLookups {
+  sessions: Array<{ id: string; name: string; code: string; status: string }>
+  teachers?: Array<{ id: string; name: string }>
+}
+
 interface AssignmentsFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   editing: AssignmentListItem | null
+  lookups?: AssignmentsFormLookups
 }
 
-export function AssignmentsFormDialog({ open, onOpenChange, editing }: AssignmentsFormDialogProps) {
+export function AssignmentsFormDialog({ open, onOpenChange, editing, lookups }: AssignmentsFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -43,7 +50,7 @@ export function AssignmentsFormDialog({ open, onOpenChange, editing }: Assignmen
               : "Assign work to a class, subject, and teacher."}
           </DialogDescription>
         </DialogHeader>
-        <AssignmentsFormInner key={editing?.id ?? "new"} editing={editing} onOpenChange={onOpenChange} />
+        <AssignmentsFormInner key={editing?.id ?? "new"} editing={editing} onOpenChange={onOpenChange} lookups={lookups} />
       </DialogContent>
     </Dialog>
   )
@@ -52,9 +59,11 @@ export function AssignmentsFormDialog({ open, onOpenChange, editing }: Assignmen
 function AssignmentsFormInner({
   editing,
   onOpenChange,
+  lookups,
 }: {
   editing: AssignmentListItem | null
   onOpenChange: (open: boolean) => void
+  lookups?: AssignmentsFormLookups
 }) {
   const [form, setForm] = useState<AssignmentFormValue>(() => {
     const base = defaultAssignmentForm()
@@ -76,8 +85,8 @@ function AssignmentsFormInner({
   })
 
   const { data: context } = useAssignmentsContext()
-  const { data: sessions } = useAcademicSessions({})
-  const { data: teachers } = useTeachers({ pageSize: 100 })
+  const { data: sessions } = useAcademicSessions({}, { enabled: !lookups })
+  const { data: teachers } = useTeachers({ pageSize: 100 }, { enabled: !lookups })
 
   const isTeacherActor = Boolean(context?.teacherId)
   const subjects = context?.subjects ?? []
@@ -86,7 +95,7 @@ function AssignmentsFormInner({
   // Derive the effective targeting instead of syncing state in effects: the
   // session falls back to the first active one and a teacher actor always
   // targets their own linked profile.
-  const sessionList = sessions?.items ?? []
+  const sessionList = lookups ? lookups.sessions : (sessions?.items ?? [])
   const defaultSessionId =
     sessionList.find((session) => session.status === "ACTIVE")?.id ??
     sessionList[0]?.id ??
@@ -95,12 +104,14 @@ function AssignmentsFormInner({
   const effectiveTeacherId = isTeacherActor ? (context?.teacherId ?? "") : form.teacherId
 
   const teacherOptions = useMemo(() => {
-    const options = (teachers?.items ?? []).map((teacher) => ({ id: teacher.id, name: teacher.name }))
+    const options = lookups
+      ? [...(lookups.teachers ?? [])]
+      : (teachers?.items ?? []).map((teacher) => ({ id: teacher.id, name: teacher.name }))
     if (editing && !options.some((option) => option.id === editing.teacherId)) {
       options.unshift({ id: editing.teacherId, name: editing.teacherName })
     }
     return options
-  }, [teachers, editing])
+  }, [lookups, teachers, editing])
 
   const selectedClass = classes.find((item) => item.id === form.classId)
   const sectionOptions = selectedClass?.sections ?? []
