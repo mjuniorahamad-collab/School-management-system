@@ -60,14 +60,12 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/homework",
         label: "Homework",
         icon: NotebookPen,
-        hidden: true,
         requiredPermission: "homework:view",
       },
       {
         path: "/teacher/assignments",
         label: "Assignments",
         icon: ClipboardList,
-        hidden: true,
         requiredPermission: "assignments:view",
       },
       {
