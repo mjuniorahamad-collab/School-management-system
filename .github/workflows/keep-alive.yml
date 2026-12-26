@@ -1,0 +1,38 @@
+name: Keep Render service awake
+
+on:
+  schedule:
+    # GitHub Actions cron is UTC and runs at best-effort times (minimum interval 5 min).
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: render-keep-alive
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    name: Ping Render liveness endpoint
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Ping /api/v1/live
+        run: |
+          set -euo pipefail
+          url="https://school-management-system-sg.onrender.com/api/v1/live"
+          # Retry so a wake-up or a short deploy restart does not fail the run immediately.
+          for attempt in 1 2 3 4; do
+            code=$(curl -sS --max-time 60 -o /tmp/live.json -w '%{http_code}' "$url" || true)
+            if [ "$code" = "200" ] && grep -q '"status":"ok"' /tmp/live.json; then
+              echo "Render service is awake (attempt $attempt)."
+              cat /tmp/live.json
+              exit 0
+            fi
+            echo "Attempt $attempt returned HTTP ${code:-000}; retrying in 20s..."
+            sleep 20
+          done
+          echo "Keep-alive ping failed after 4 attempts." >&2
+          exit 1
