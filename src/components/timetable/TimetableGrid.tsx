@@ -16,6 +16,8 @@ interface TimetableGridProps {
   onRetry: () => void
   onEdit: (entry: TimetableEntryListItem) => void
   onDelete: (entry: TimetableEntryListItem) => void
+  /** Optional per-entry gate (for example, a teacher can only manage own periods). */
+  canManageEntry?: (entry: TimetableEntryListItem) => boolean
 }
 
 export function TimetableGrid({
@@ -28,6 +30,7 @@ export function TimetableGrid({
   onRetry,
   onEdit,
   onDelete,
+  canManageEntry,
 }: TimetableGridProps) {
   if (isPending) return <GridSkeleton />
   if (isError) return <GridError onRetry={onRetry} />
@@ -75,6 +78,9 @@ export function TimetableGrid({
                             const context = isMulti
                               ? ` (${entry.className}${entry.sectionName ? ` ${entry.sectionName}` : ""})`
                               : ""
+                            const canManage = canManageEntry ? canManageEntry(entry) : true
+                            const showEdit = canEdit && canManage
+                            const showDelete = canDelete && canManage
                             return (
                               <div
                                 key={entry.id}
@@ -106,9 +112,9 @@ export function TimetableGrid({
                                     Sec {entry.sectionName}
                                   </Badge>
                                 )}
-                                {(canEdit || canDelete) && (
+                                {(showEdit || showDelete) && (
                                   <span className="mt-1 flex items-center gap-1">
-                                    {canEdit && (
+                                    {showEdit && (
                                       <Button
                                         type="button"
                                         variant="ghost"
@@ -120,7 +126,7 @@ export function TimetableGrid({
                                         <Pencil className="size-3.5" aria-hidden="true" />
                                       </Button>
                                     )}
-                                    {canDelete && (
+                                    {showDelete && (
                                       <Button
                                         type="button"
                                         variant="ghost"

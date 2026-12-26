@@ -19,6 +19,8 @@ interface TimetableListProps {
   onRetry: () => void
   onEdit: (entry: TimetableEntryListItem) => void
   onDelete: (entry: TimetableEntryListItem) => void
+  /** Optional per-entry gate (for example, a teacher can only manage own periods). */
+  canManageEntry?: (entry: TimetableEntryListItem) => boolean
 }
 
 export function TimetableList({
@@ -31,6 +33,7 @@ export function TimetableList({
   onRetry,
   onEdit,
   onDelete,
+  canManageEntry,
 }: TimetableListProps) {
   // The canonical order is applied here, not trusted from the caller: the API only
   // guarantees day and period, so a flat List rendered in API row order is not
@@ -66,7 +69,11 @@ export function TimetableList({
   return (
     <div className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10">
       <ul className="divide-y">
-        {ordered.map((entry) => (
+        {ordered.map((entry) => {
+          const canManage = canManageEntry ? canManageEntry(entry) : true
+          const showEdit = canEdit && canManage
+          const showDelete = canDelete && canManage
+          return (
           <li key={entry.id}>
             <div className="flex items-start gap-3 p-4">
               <div className="min-w-0 flex-1">
@@ -104,7 +111,7 @@ export function TimetableList({
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                {canEdit && (
+                {showEdit && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -116,7 +123,7 @@ export function TimetableList({
                     <Pencil className="size-4" aria-hidden="true" />
                   </Button>
                 )}
-                {canDelete && (
+                {showDelete && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -131,7 +138,8 @@ export function TimetableList({
               </div>
             </div>
           </li>
-        ))}
+          )
+        })}
       </ul>
     </div>
   )
