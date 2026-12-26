@@ -18,6 +18,8 @@ interface HomeworkViewProps {
   onEdit: (homework: HomeworkListItem) => void
   onPublish: (homework: HomeworkListItem) => void
   onDelete: (homework: HomeworkListItem) => void
+  /** Optional per-item gate (for example, a teacher can only manage own homework). */
+  canManageItem?: (homework: HomeworkListItem) => boolean
 }
 
 export function HomeworkTable(props: HomeworkViewProps) {
@@ -75,7 +77,13 @@ export function HomeworkTable(props: HomeworkViewProps) {
                 </td>
                 {(props.canEdit || props.canPublish || props.canDelete) && (
                   <td className="px-4 py-3">
-                    <RowActions {...props} homework={homework} />
+                    <RowActions
+                      {...props}
+                      homework={homework}
+                      canEdit={props.canEdit && canManage(props.canManageItem, homework)}
+                      canPublish={props.canPublish && canManage(props.canManageItem, homework)}
+                      canDelete={props.canDelete && canManage(props.canManageItem, homework)}
+                    />
                   </td>
                 )}
               </tr>
@@ -124,7 +132,13 @@ export function HomeworkCards(props: HomeworkViewProps) {
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1">
-                <RowActions {...props} homework={homework} />
+                <RowActions
+                  {...props}
+                  homework={homework}
+                  canEdit={props.canEdit && canManage(props.canManageItem, homework)}
+                  canPublish={props.canPublish && canManage(props.canManageItem, homework)}
+                  canDelete={props.canDelete && canManage(props.canManageItem, homework)}
+                />
               </span>
             </span>
           </button>
@@ -132,6 +146,13 @@ export function HomeworkCards(props: HomeworkViewProps) {
       ))}
     </ul>
   )
+}
+
+function canManage(
+  gate: ((homework: HomeworkListItem) => boolean) | undefined,
+  homework: HomeworkListItem,
+): boolean {
+  return gate ? gate(homework) : true
 }
 
 function RowActions({
