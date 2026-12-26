@@ -86,6 +86,15 @@ function ExaminationFormInner({
 
   const selectedClass = classes.find((item) => item.id === form.classId)
   const sectionOptions = selectedClass?.sections ?? []
+  // Derive the effective section for a teacher actor: when the chosen class has
+  // assigned sections, one of them is always selected (default the first), so
+  // the form never submits a whole-class target for a section-specific teacher.
+  const effectiveSectionId =
+    isTeacherActor && sectionOptions.length > 0
+      ? sectionOptions.some((section) => section.id === form.sectionId)
+        ? form.sectionId
+        : sectionOptions[0].id
+      : form.sectionId
 
   // Derive the effective session instead of syncing state in an effect: the
   // create form falls back to the ACTIVE session, so a context query that
@@ -137,7 +146,11 @@ function ExaminationFormInner({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
-    const effective: ExamFormValue = { ...form, academicSessionId: effectiveSessionId }
+    const effective: ExamFormValue = {
+      ...form,
+      academicSessionId: effectiveSessionId,
+      sectionId: effectiveSectionId,
+    }
     const errors = validateExamForm(effective, editing ? "edit" : "create")
     if (errors.length > 0) {
       toast.error(errors[0].message)
@@ -241,7 +254,7 @@ function ExaminationFormInner({
         </Field>
         <Field label="Section">
           <Select
-            value={form.sectionId}
+            value={effectiveSectionId}
             onValueChange={(value) => setField("sectionId", value === "whole" ? "" : value)}
           >
             <SelectTrigger className="w-full">

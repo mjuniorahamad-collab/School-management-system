@@ -115,6 +115,15 @@ function HomeworkFormInner({
 
   const selectedClass = classes.find((item) => item.id === form.classId)
   const sectionOptions = selectedClass?.sections ?? []
+  // Derive the effective section for a teacher actor: when the chosen class has
+  // assigned sections, one of them is always selected (default the first), so
+  // the form never submits a whole-class target for a section-specific teacher.
+  const effectiveSectionId =
+    isTeacherActor && sectionOptions.length > 0
+      ? sectionOptions.some((section) => section.id === form.sectionId)
+        ? form.sectionId
+        : sectionOptions[0].id
+      : form.sectionId
   const statusOptions = editing ? TASK_STATUS_OPTIONS : CREATABLE_TASK_STATUSES
 
   const createMutation = useCreateHomework()
@@ -144,6 +153,7 @@ function HomeworkFormInner({
     const effective: HomeworkFormValue = {
       ...form,
       academicSessionId: effectiveSessionId,
+      sectionId: effectiveSectionId,
       teacherId: effectiveTeacherId,
     }
     const errors = validateHomeworkForm(effective)
@@ -239,7 +249,7 @@ function HomeworkFormInner({
         </Field>
         <Field label="Section">
           <Select
-            value={form.sectionId}
+            value={effectiveSectionId}
             onValueChange={(value) => setField("sectionId", value === "whole" ? "" : value)}
           >
             <SelectTrigger className="w-full">
