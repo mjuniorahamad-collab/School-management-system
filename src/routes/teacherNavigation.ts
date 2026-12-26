@@ -72,7 +72,6 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/exams",
         label: "Exams",
         icon: ClipboardCheck,
-        hidden: true,
         requiredPermission: "exams:view",
       },
       {
