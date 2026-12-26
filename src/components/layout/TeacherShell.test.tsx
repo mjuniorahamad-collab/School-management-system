@@ -98,20 +98,21 @@ describe("TeacherShell", () => {
     cleanup()
   })
 
-  it("renders the teacher home and only the ready Home link", () => {
+  it("renders the teacher home, Home link, and the ready Timetable and Attendance links", () => {
     renderShell()
     expect(screen.getByText("teacher home content")).toBeTruthy()
     expect(screen.getByRole("heading", { name: "Teacher Portal" })).toBeTruthy()
     expect(screen.getAllByRole("link", { name: /^home$/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("link", { name: /^timetable$/i }).length).toBeGreaterThan(0)
+    expect(screen.getAllByRole("link", { name: /^attendance$/i }).length).toBeGreaterThan(0)
   })
 
-  it("hides all placeholder module links in the teacher navigation", () => {
+  it("hides the remaining placeholder module links in the teacher navigation", () => {
     renderShell()
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "")
-    expect(links.filter((href) => href.startsWith("/teacher/"))).toEqual([])
+    const teacherModuleLinks = links.filter((href) => href.startsWith("/teacher/"))
+    expect(new Set(teacherModuleLinks)).toEqual(new Set(["/teacher/timetable", "/teacher/attendance"]))
     for (const name of [
-      /timetable/i,
-      /attendance/i,
       /homework/i,
       /assignments/i,
       /exams/i,
@@ -130,16 +131,23 @@ describe("TeacherShell", () => {
   it("does not show admin dashboard links in the teacher navigation", () => {
     renderShell()
     const links = screen.getAllByRole("link").map((link) => link.getAttribute("href") ?? "")
-    expect(links.every((href) => href === "" || href === "/teacher")).toBe(true)
+    expect(links.every((href) => href === "" || href.startsWith("/teacher"))).toBe(true)
     expect(screen.queryByRole("link", { name: /fees management/i })).toBeNull()
     expect(screen.queryByRole("link", { name: /users & roles/i })).toBeNull()
   })
 
-  it("only exposes ready pages through navigation helpers", () => {
-    expect(getAllTeacherNavItems().map((item) => item.path)).toEqual(["/teacher"])
+  it("exposes only ready pages through navigation helpers", () => {
+    expect(getAllTeacherNavItems().map((item) => item.path)).toEqual([
+      "/teacher",
+      "/teacher/timetable",
+      "/teacher/attendance",
+    ])
     expect(getVisibleTeacherNavSections().flatMap((section) => section.items.map((item) => item.path))).toEqual([
       "/teacher",
+      "/teacher/timetable",
+      "/teacher/attendance",
     ])
     expect(findTeacherNavItem("/teacher/timetable")?.label).toBe("Timetable")
+    expect(findTeacherNavItem("/teacher/attendance")?.label).toBe("Attendance")
   })
 })

@@ -48,14 +48,12 @@ export const teacherNavigationSections: TeacherNavSection[] = [
         path: "/teacher/timetable",
         label: "Timetable",
         icon: CalendarClock,
-        hidden: true,
         requiredPermission: "timetable:view",
       },
       {
         path: "/teacher/attendance",
         label: "Attendance",
         icon: CalendarCheck2,
-        hidden: true,
         requiredPermission: "attendance:view",
       },
       {
