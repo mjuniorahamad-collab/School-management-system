@@ -19,6 +19,23 @@ export function canTransitionTaskStatus(from: TaskStatus, to: TaskStatus): boole
   return TASK_STATUS_TRANSITIONS[from].includes(to)
 }
 
+/**
+ * Resolves a requested status update against the lifecycle rules. Sending the
+ * current status back (for example, an edit form that submits an unchanged
+ * status field) is a no-op, not a transition. Returns null only for an illegal
+ * change.
+ */
+export function resolveTaskStatusUpdate(
+  current: TaskStatus,
+  requested: TaskStatus | undefined,
+): { nextStatus: TaskStatus; changed: boolean } | null {
+  if (requested === undefined || requested === current) {
+    return { nextStatus: current, changed: false }
+  }
+  if (!canTransitionTaskStatus(current, requested)) return null
+  return { nextStatus: requested, changed: true }
+}
+
 /** Compares `YYYY-MM-DD` strings (safe: both are date-only, UTC-midnight). */
 export function isTaskOverdue(dueDate: string, today: string): boolean {
   return dueDate < today

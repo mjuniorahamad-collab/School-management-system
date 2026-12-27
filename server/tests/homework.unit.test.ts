@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   canTransitionTaskStatus,
   isTaskOverdue,
+  resolveTaskStatusUpdate,
   todayLocalDate,
 } from "../src/modules/tasks/task-rules.js"
 import {
@@ -23,6 +24,21 @@ describe("task-rules (database-free)", () => {
     expect(canTransitionTaskStatus("ARCHIVED", "DRAFT")).toBe(false)
     expect(canTransitionTaskStatus("PUBLISHED", "DRAFT")).toBe(false)
     expect(canTransitionTaskStatus("DRAFT", "DRAFT")).toBe(false)
+  })
+
+  it("treats an unchanged status on update as a no-op, not an illegal transition", () => {
+    expect(resolveTaskStatusUpdate("DRAFT", "DRAFT")).toEqual({ nextStatus: "DRAFT", changed: false })
+    expect(resolveTaskStatusUpdate("PUBLISHED", "PUBLISHED")).toEqual({ nextStatus: "PUBLISHED", changed: false })
+    expect(resolveTaskStatusUpdate("ARCHIVED", "ARCHIVED")).toEqual({ nextStatus: "ARCHIVED", changed: false })
+    expect(resolveTaskStatusUpdate("DRAFT", undefined)).toEqual({ nextStatus: "DRAFT", changed: false })
+    expect(resolveTaskStatusUpdate("DRAFT", "PUBLISHED")).toEqual({ nextStatus: "PUBLISHED", changed: true })
+    expect(resolveTaskStatusUpdate("PUBLISHED", "ARCHIVED")).toEqual({ nextStatus: "ARCHIVED", changed: true })
+  })
+
+  it("returns null for an illegal status change on update", () => {
+    expect(resolveTaskStatusUpdate("ARCHIVED", "DRAFT")).toBeNull()
+    expect(resolveTaskStatusUpdate("ARCHIVED", "PUBLISHED")).toBeNull()
+    expect(resolveTaskStatusUpdate("PUBLISHED", "DRAFT")).toBeNull()
   })
 
   it("flags a task as overdue only when the due date is before today (YYYY-MM-DD compare)", () => {
