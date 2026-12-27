@@ -7,6 +7,7 @@ import {
   isCopyAvailableForIssue,
   joinName,
   normalizeBookIsbn,
+  splitSearchTerms,
   toLocalDateString,
 } from "../src/modules/library/library.rules.js"
 import {
@@ -49,6 +50,19 @@ describe("library rules", () => {
       expect(joinName("Ada", "May", "Lovelace")).toBe("Ada May Lovelace")
       expect(joinName("Ada", null, "Lovelace")).toBe("Ada Lovelace")
       expect(joinName("Ada", "", "")).toBe("Ada")
+    })
+  })
+
+  describe("splitSearchTerms", () => {
+    it("splits a full name into search words", () => {
+      expect(splitSearchTerms("Hamza Ali")).toEqual(["Hamza", "Ali"])
+      expect(splitSearchTerms("  Ada   May Lovelace ")).toEqual(["Ada", "May", "Lovelace"])
+      expect(splitSearchTerms("ADM-2026-0001")).toEqual(["ADM-2026-0001"])
+    })
+
+    it("returns an empty list for an empty or missing search", () => {
+      expect(splitSearchTerms("   ")).toEqual([])
+      expect(splitSearchTerms(undefined)).toEqual([])
     })
   })
 

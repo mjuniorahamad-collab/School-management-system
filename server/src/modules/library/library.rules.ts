@@ -36,6 +36,10 @@ export function joinName(firstName: string, middleName: string | null, lastName:
   return [firstName, middleName, lastName].filter((part) => part !== null && part !== "").join(" ")
 }
 
+export function splitSearchTerms(value?: string): string[] {
+  return value ? value.trim().split(/\s+/).filter(Boolean) : []
+}
+
 export function normalizeBookIsbn(value: string): string {
   return value.trim().replace(/\s+/g, "")
 }
