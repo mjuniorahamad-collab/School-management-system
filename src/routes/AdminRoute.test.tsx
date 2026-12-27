@@ -29,6 +29,15 @@ const ADMIN: AuthUser = {
   permissions: ["dashboard:view", "students:view"],
 }
 
+const PARENT: AuthUser = {
+  ...TEACHER,
+  id: "parent-1",
+  name: "Pat Parent",
+  email: "pat@school.test",
+  roles: ["PARENT"],
+  permissions: ["portal:view", "notifications:view"],
+}
+
 const json = (data: unknown, ok = true, status = 200) =>
   ({
     ok,
@@ -57,6 +66,26 @@ function renderAdminRoutes(initialPath: string) {
           <Routes>
             <Route path="/login" element={<div>login page</div>} />
             <Route path="/teacher" element={<div>teacher portal</div>} />
+            <Route
+              path="/portal"
+              element={
+                <ProtectedRoute>
+                  <AdminRoute>
+                    <div>portal home</div>
+                  </AdminRoute>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <AdminRoute>
+                    <div>notifications page</div>
+                  </AdminRoute>
+                </ProtectedRoute>
+              }
+            />
             <Route
               path="/students"
               element={
@@ -102,5 +131,22 @@ describe("AdminRoute guard", () => {
     mockSession({ ...TEACHER, id: "mix-1", email: "mix@school.test", roles: ["PRINCIPAL", "TEACHER"] })
     renderAdminRoutes("/students")
     await screen.findByText("admin students page")
+  })
+
+  it("redirects a portal-only parent from an admin URL to /portal", async () => {
+    mockSession(PARENT)
+    renderAdminRoutes("/students")
+    await screen.findByText("portal home")
+    expect(screen.queryByText("admin students page")).toBeNull()
+  })
+
+  it("lets a portal-only parent open /portal and /notifications", async () => {
+    mockSession(PARENT)
+    renderAdminRoutes("/portal")
+    await screen.findByText("portal home")
+    cleanup()
+    mockSession(PARENT)
+    renderAdminRoutes("/notifications")
+    await screen.findByText("notifications page")
   })
 })

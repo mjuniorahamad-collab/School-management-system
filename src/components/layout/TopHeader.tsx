@@ -55,8 +55,10 @@ export function TopHeader() {
   const { setMobileOpen } = useSidebar()
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, signOut } = useAuth()
+  const { user, signOut, can } = useAuth()
   const { data: brandingData } = useBranding()
+  const canViewEvents = can("events:view")
+  const canViewSettings = can("settings:view")
 
   const displayName = user?.name ?? brandingData?.schoolName ?? branding.schoolName
   const roleLabel = user?.roles[0] ? formatRole(user.roles[0]) : "User"
@@ -107,17 +109,19 @@ export function TopHeader() {
 
         <MessagesMenu />
 
-        <Button
-          variant="ghost"
-          size="icon"
-          asChild
-          aria-label="School calendar"
-          className="hidden sm:inline-flex"
-        >
-          <Link to="/events">
-            <CalendarDays className="size-5" aria-hidden="true" />
-          </Link>
-        </Button>
+        {canViewEvents && (
+          <Button
+            variant="ghost"
+            size="icon"
+            asChild
+            aria-label="School calendar"
+            className="hidden sm:inline-flex"
+          >
+            <Link to="/events">
+              <CalendarDays className="size-5" aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
 
         <Separator orientation="vertical" className="mx-1 hidden h-6 sm:block" />
 
@@ -144,15 +148,19 @@ export function TopHeader() {
               <span className="block truncate text-sm font-medium">{displayName}</span>
               <span className="block truncate text-xs text-muted-foreground">{user?.email ?? roleLabel}</span>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => navigate("/settings")}>
-              <UserRound className="size-4" aria-hidden="true" />
-              Profile
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => navigate("/settings")}>
-              <Settings className="size-4" aria-hidden="true" />
-              Account settings
-            </DropdownMenuItem>
+            {canViewSettings && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => navigate("/settings")}>
+                  <UserRound className="size-4" aria-hidden="true" />
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate("/settings")}>
+                  <Settings className="size-4" aria-hidden="true" />
+                  Account settings
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onSelect={handleSignOut}>
               <LogOut className="size-4" aria-hidden="true" />
