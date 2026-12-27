@@ -20,6 +20,7 @@ import {
   MAX_ACTIVE_LOANS_PER_BORROWER,
   normalizeBookIsbn,
   parseLocalDate,
+  splitSearchTerms,
   todayLocalDate,
 } from "./library.rules.js"
 import type {
@@ -443,13 +444,18 @@ async function searchStudents(
   search?: string,
 ): Promise<BorrowerRow[]> {
   const where: Prisma.StudentWhereInput = { schoolId, status: "ACTIVE" }
-  if (search) {
-    where.OR = [
-      { firstName: { contains: search, mode: "insensitive" } },
-      { middleName: { contains: search, mode: "insensitive" } },
-      { lastName: { contains: search, mode: "insensitive" } },
-      { admissionNumber: { contains: search, mode: "insensitive" } },
-    ]
+  // Each word must match somewhere in the name or admission number. This lets
+  // "Hamza Ali" find a student whose first and last name are separate columns.
+  const terms = splitSearchTerms(search)
+  if (terms.length > 0) {
+    where.AND = terms.map((term) => ({
+      OR: [
+        { firstName: { contains: term, mode: "insensitive" as const } },
+        { middleName: { contains: term, mode: "insensitive" as const } },
+        { lastName: { contains: term, mode: "insensitive" as const } },
+        { admissionNumber: { contains: term, mode: "insensitive" as const } },
+      ],
+    }))
   }
   const rows = await prisma.student.findMany({
     where,
@@ -469,13 +475,16 @@ async function searchTeachers(
   search?: string,
 ): Promise<BorrowerRow[]> {
   const where: Prisma.TeacherWhereInput = { schoolId, status: "ACTIVE" }
-  if (search) {
-    where.OR = [
-      { firstName: { contains: search, mode: "insensitive" } },
-      { middleName: { contains: search, mode: "insensitive" } },
-      { lastName: { contains: search, mode: "insensitive" } },
-      { employeeId: { contains: search, mode: "insensitive" } },
-    ]
+  const terms = splitSearchTerms(search)
+  if (terms.length > 0) {
+    where.AND = terms.map((term) => ({
+      OR: [
+        { firstName: { contains: term, mode: "insensitive" as const } },
+        { middleName: { contains: term, mode: "insensitive" as const } },
+        { lastName: { contains: term, mode: "insensitive" as const } },
+        { employeeId: { contains: term, mode: "insensitive" as const } },
+      ],
+    }))
   }
   const rows = await prisma.teacher.findMany({
     where,
@@ -495,13 +504,16 @@ async function searchStaff(
   search?: string,
 ): Promise<BorrowerRow[]> {
   const where: Prisma.StaffWhereInput = { schoolId, status: "ACTIVE" }
-  if (search) {
-    where.OR = [
-      { firstName: { contains: search, mode: "insensitive" } },
-      { middleName: { contains: search, mode: "insensitive" } },
-      { lastName: { contains: search, mode: "insensitive" } },
-      { employeeId: { contains: search, mode: "insensitive" } },
-    ]
+  const terms = splitSearchTerms(search)
+  if (terms.length > 0) {
+    where.AND = terms.map((term) => ({
+      OR: [
+        { firstName: { contains: term, mode: "insensitive" as const } },
+        { middleName: { contains: term, mode: "insensitive" as const } },
+        { lastName: { contains: term, mode: "insensitive" as const } },
+        { employeeId: { contains: term, mode: "insensitive" as const } },
+      ],
+    }))
   }
   const rows = await prisma.staff.findMany({
     where,
