@@ -104,10 +104,18 @@ export function AssignmentsCards(props: AssignmentsViewProps) {
     <ul className="flex flex-col gap-3 md:hidden">
       {props.items.map((assignment) => (
         <li key={assignment.id}>
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => props.onView(assignment)}
-            className="w-full rounded-xl bg-card p-4 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/40"
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                props.onView(assignment)
+              }
+            }}
+            className="w-full cursor-pointer rounded-xl bg-card p-4 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/40"
           >
             <span className="flex items-start gap-3">
               <span className="min-w-0 flex-1">
@@ -141,7 +149,7 @@ export function AssignmentsCards(props: AssignmentsViewProps) {
                 />
               </span>
             </span>
-          </button>
+          </div>
         </li>
       ))}
     </ul>
@@ -205,8 +213,9 @@ function RowActions({
           variant="ghost"
           size="sm"
           onClick={(e) => { e.stopPropagation(); onDelete(assignment) }}
+          disabled={!isDraft}
           aria-label={`Delete ${assignment.title}`}
-          className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+          className="text-muted-foreground hover:text-red-600 dark:hover:text-red-400 disabled:pointer-events-none disabled:opacity-40"
         >
           <Trash2 className="size-4" aria-hidden="true" />
         </Button>
