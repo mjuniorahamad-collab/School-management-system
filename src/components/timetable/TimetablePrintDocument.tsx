@@ -208,15 +208,15 @@ function DetailedSchedule({
           {
             key: "day",
             header: "Day",
-            width: "11%",
+            width: "10%",
             render: (entry) => TIMETABLE_DAY_LABELS[entry.dayOfWeek],
           },
           {
             key: "period",
             header: "Period / Time",
-            width: "17%",
+            width: "20%",
             render: (entry) => (
-              <span>
+              <span className="whitespace-nowrap">
                 <span className="font-semibold">{entry.periodSlotName}</span>{" "}
                 <span className="font-normal">
                   {entry.periodSlotStartTime}–{entry.periodSlotEndTime}
@@ -227,7 +227,7 @@ function DetailedSchedule({
           {
             key: "class",
             header: "Class / Section",
-            width: "15%",
+            width: "14%",
             render: (entry) =>
               entry.sectionName !== null &&
               entry.sectionName !== undefined &&
