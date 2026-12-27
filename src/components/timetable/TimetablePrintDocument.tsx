@@ -184,7 +184,8 @@ function WeeklyGrid({
  *
  * The `print-timetable-detailed` wrapper lets the print stylesheet tighten this
  * artifact's row padding and line-height so a normal teacher week fits one
- * landscape A4 sheet with its footer note.
+ * landscape A4 sheet with its footer note. Period name and time share one line so
+ * each lesson prints as a single row instead of two.
  */
 function DetailedSchedule({
   entries,
@@ -216,8 +217,8 @@ function DetailedSchedule({
             width: "17%",
             render: (entry) => (
               <span>
-                <span className="font-semibold">{entry.periodSlotName}</span>
-                <span className="block font-normal">
+                <span className="font-semibold">{entry.periodSlotName}</span>{" "}
+                <span className="font-normal">
                   {entry.periodSlotStartTime}–{entry.periodSlotEndTime}
                 </span>
               </span>

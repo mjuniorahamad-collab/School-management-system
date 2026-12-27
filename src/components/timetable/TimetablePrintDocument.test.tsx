@@ -186,6 +186,8 @@ describe("TimetablePrintDocument detailed layout", () => {
     expect(screen.getByText("6 · A")).toBeTruthy()
     expect(screen.getByText("Mathematics")).toBeTruthy()
     expect(screen.getByText("Tim Timetable")).toBeTruthy()
+    // The period name and time share one line so each lesson prints as a single row.
+    expect(screen.getByText("08:00–08:45").className).not.toContain("block")
   })
 
   it("orders lessons by day, then the configured period sortOrder, then class/section", () => {
