@@ -421,6 +421,20 @@ describe.skipIf(!TEST_DATABASE_URL)("Library API (integration)", () => {
       const byCode = await adminAgent.get("/api/v1/library/borrowers?search=LIB-T-100")
       expect(byCode.body.data).toHaveLength(1)
       expect(byCode.body.data[0].type).toBe("TEACHER")
+
+      const byFullName = await adminAgent.get("/api/v1/library/borrowers?type=STUDENT&search=Grace%20Hopper")
+      expect(byFullName.status).toBe(200)
+      expect(byFullName.body.data).toHaveLength(1)
+      expect(byFullName.body.data[0].name).toBe("Grace Hopper")
+
+      const teacherFullName = await adminAgent.get("/api/v1/library/borrowers?type=TEACHER&search=Ada%20Byron")
+      expect(teacherFullName.status).toBe(200)
+      expect(teacherFullName.body.data).toHaveLength(1)
+      expect(teacherFullName.body.data[0].name).toBe("Ada Byron")
+
+      const noMatch = await adminAgent.get("/api/v1/library/borrowers?type=STUDENT&search=Grace%20Byron")
+      expect(noMatch.status).toBe(200)
+      expect(noMatch.body.data).toHaveLength(0)
     })
   })
 
