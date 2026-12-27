@@ -157,9 +157,7 @@ describe("TimetablePrintDocument multi-entry cells", () => {
   })
 
   it("reports no period slots when none are configured", () => {
-    render(
-      <TimetablePrintDocument entries={[makeEntry({ id: "entry-only" })]} periodSlots={[]} scope={scope} />,
-    )
+    render(<TimetablePrintDocument entries={[makeEntry({ id: "entry-only" })]} periodSlots={[]} scope={scope} />)
 
     expect(screen.getByText("No period slots are configured.")).toBeTruthy()
   })
@@ -299,5 +297,20 @@ describe("TimetablePrintDocument density scoping", () => {
 
     expect(container.querySelector(".print-timetable-grid")).toBeNull()
     expect(container.querySelector(".print-timetable-grid-table")).toBeNull()
+  })
+
+  it("marks the All-classes detailed table with its own print hook", () => {
+    const { container } = render(
+      <TimetablePrintDocument
+        entries={[makeEntry()]}
+        periodSlots={[slotOne]}
+        scope={scope}
+        layout="detailed"
+      />,
+    )
+
+    const hook = container.querySelector(".print-timetable-detailed")
+    expect(hook).not.toBeNull()
+    expect(hook?.querySelector("table.print-document-table-compact")).not.toBeNull()
   })
 })

@@ -181,6 +181,10 @@ function WeeklyGrid({
  * The detailed whole-school schedule: one row per lesson, in the canonical flat
  * order shared with the List (`sortTimetableEntriesForList`). Uses `PrintTable` so
  * the header repeats on every page and rows never split across a break.
+ *
+ * The `print-timetable-detailed` wrapper lets the print stylesheet tighten this
+ * artifact's row padding and line-height so a normal teacher week fits one
+ * landscape A4 sheet with its footer note.
  */
 function DetailedSchedule({
   entries,
@@ -192,7 +196,7 @@ function DetailedSchedule({
   const rows = sortTimetableEntriesForList(entries, periodSlots)
 
   return (
-    <div>
+    <div className="print-timetable-detailed">
       <h2 className="print-document-section">Lesson schedule</h2>
       <PrintTable<TimetableEntryListItem>
         compact
