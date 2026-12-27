@@ -94,10 +94,18 @@ export function ExaminationCards(props: ExaminationViewProps) {
     <ul className="flex flex-col gap-3 md:hidden">
       {props.items.map((exam) => (
         <li key={exam.id}>
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={0}
             onClick={() => props.onView(exam)}
-            className="w-full rounded-xl bg-card p-4 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/40"
+            onKeyDown={(e) => {
+              if (e.target !== e.currentTarget) return
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                props.onView(exam)
+              }
+            }}
+            className="w-full cursor-pointer rounded-xl bg-card p-4 text-left ring-1 ring-foreground/10 transition-colors hover:bg-muted/40"
           >
             <span className="flex items-start gap-3">
               <span className="min-w-0 flex-1">
@@ -123,7 +131,7 @@ export function ExaminationCards(props: ExaminationViewProps) {
                 />
               </span>
             </span>
-          </button>
+          </div>
         </li>
       ))}
     </ul>
