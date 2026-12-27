@@ -548,6 +548,20 @@
     word-break: break-word;
   }
 
+  /* 6f-2. All-classes detailed timetable -------------------------------------
+     The one-row-per-lesson schedule for the whole school shares the compact
+     table scale, but a teacher's normal 12-lesson week must fit one landscape
+     A4 sheet together with its footer note. Tighten only this artifact's row
+     padding and line-height; the shared compact table rule stays untouched. */
+  .print-document .print-timetable-detailed .print-document-table-compact {
+    line-height: 1.15;
+  }
+
+  .print-document .print-timetable-detailed .print-document-table-compact th,
+  .print-document .print-timetable-detailed .print-document-table-compact td {
+    padding: 1pt 4pt;
+  }
+
   /* 6g. Signatures and stamp ------------------------------------------------- */
 
   .print-document .print-document-signatures {
