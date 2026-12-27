@@ -733,6 +733,8 @@ describe("Page-hosted print surfaces", () => {
     ["src/pages/studentCards/StudentCardsPage.tsx", "StudentCardPrintDocument"],
     ["src/pages/reportCards/ReportCardDetailPage.tsx", "ReportCardPrintDocument"],
     ["src/pages/results/ResultsPage.tsx", "ResultSheetPrintDocument"],
+    ["src/pages/teacher/TeacherAttendancePage.tsx", "AttendanceRegisterPrintDocument"],
+    ["src/pages/teacher/TeacherTimetablePage.tsx", "TimetablePrintDocument"],
     ["src/components/library/LoansTab.tsx", "CirculationPrintDocument"],
     ["src/components/transport/AssignmentsTab.tsx", "RoutePassengerListPrintDocument"],
   ]
@@ -778,6 +780,8 @@ describe("Every print surface is covered by a contract", () => {
     "pages/results/ResultsPage.tsx",
     "pages/studentCards/StudentCardsPage.tsx",
     "pages/students/StudentDetailPage.tsx",
+    "pages/teacher/TeacherAttendancePage.tsx",
+    "pages/teacher/TeacherTimetablePage.tsx",
     "pages/timetable/TimetablePage.tsx",
   ]
 
@@ -813,6 +817,8 @@ describe("Every print surface is covered by a contract", () => {
       "src/pages/studentCards/StudentCardsPage.tsx",
       "src/pages/results/ResultsPage.tsx",
       "src/pages/reportCards/ReportCardDetailPage.tsx",
+      "src/pages/teacher/TeacherAttendancePage.tsx",
+      "src/pages/teacher/TeacherTimetablePage.tsx",
       "src/components/library/LoansTab.tsx",
       "src/components/transport/AssignmentsTab.tsx",
     ]) {
