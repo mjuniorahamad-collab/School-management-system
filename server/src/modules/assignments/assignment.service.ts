@@ -8,7 +8,7 @@ import {
   requireActingTeacher,
   validateTaskTargeting,
 } from "../tasks/task-validation.js"
-import { canTransitionTaskStatus, todayLocalDate } from "../tasks/task-rules.js"
+import { resolveTaskStatusUpdate, todayLocalDate } from "../tasks/task-rules.js"
 import {
   resolveTaskReadScope,
   scopeCoversTask,
@@ -256,11 +256,12 @@ export async function updateAssignment(
   let nextStatus = existing.status
   let publishedAt = existing.publishedAt
   if (input.status !== undefined) {
-    if (!canTransitionTaskStatus(existing.status, input.status)) {
+    const statusUpdate = resolveTaskStatusUpdate(existing.status, input.status)
+    if (!statusUpdate) {
       throw badRequestError(`Assignment cannot change from ${existing.status} to ${input.status}`)
     }
-    nextStatus = input.status
-    if (nextStatus === "PUBLISHED") publishedAt = publishedAt ?? new Date()
+    nextStatus = statusUpdate.nextStatus
+    if (statusUpdate.changed && nextStatus === "PUBLISHED") publishedAt = publishedAt ?? new Date()
   }
   data.status = nextStatus
   data.publishedAt = publishedAt
