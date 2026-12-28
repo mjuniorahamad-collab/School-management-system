@@ -458,6 +458,20 @@ describe("print scroll-lock release", () => {
     expect(start).toBeGreaterThan(printBlock.indexOf("@media print"))
     expect(css.slice(0, css.indexOf("@media print"))).not.toContain("data-scroll-locked")
   })
+
+  it("hides page print documents inside #root while a modal dialog is open", () => {
+    // Radix portals the dialog outside #root, but a page can keep its own
+    // .print-document mounted inside #root (student profile on student detail).
+    // Without this rule both print: profile on page 1, receipt on page 2.
+    const rule = ruleAt(
+      printBlock,
+      'html body[data-scroll-locked] #root .print-document {',
+    )
+    expect(rule).toContain("display: none !important")
+    expect(css.slice(0, css.indexOf("@media print"))).not.toContain(
+      "#root .print-document",
+    )
+  })
 })
 
 /**
