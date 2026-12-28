@@ -54,6 +54,20 @@ describe("updateAssignmentSchema (database-free)", () => {
   it("rejects unknown fields (strict)", () => {
     expect(updateAssignmentSchema.safeParse({ nope: true }).success).toBe(false)
   })
+
+  it("treats an omitted sectionId as unchanged, and empty string or null as whole-class", () => {
+    const omitted = updateAssignmentSchema.safeParse({ title: "Revised" })
+    expect(omitted.success).toBe(true)
+    if (omitted.success) expect(omitted.data.sectionId).toBeUndefined()
+
+    const cleared = updateAssignmentSchema.safeParse({ title: "Revised", sectionId: "" })
+    expect(cleared.success).toBe(true)
+    if (cleared.success) expect(cleared.data.sectionId).toBeNull()
+
+    const explicitNull = updateAssignmentSchema.safeParse({ title: "Revised", sectionId: null })
+    expect(explicitNull.success).toBe(true)
+    if (explicitNull.success) expect(explicitNull.data.sectionId).toBeNull()
+  })
 })
 
 describe("listAssignmentQuerySchema (database-free)", () => {

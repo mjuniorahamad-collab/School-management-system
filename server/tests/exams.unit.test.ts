@@ -6,6 +6,7 @@ import {
   canPublishExam,
   canReopenExam,
 } from "../src/modules/exams/exam.rules.js"
+import { updateExamSchema } from "../src/modules/exams/exam.schema.js"
 
 describe("exam lifecycle rules (database-free)", () => {
   it("enumerates the four exam statuses in order", () => {
@@ -50,5 +51,21 @@ describe("exam lifecycle rules (database-free)", () => {
     expect(canPublishExam("PUBLISHED")).toBe(false)
     expect(canFinalizeExam("FINAL")).toBe(false)
     expect(canArchiveExam("ARCHIVED")).toBe(false)
+  })
+})
+
+describe("updateExamSchema section handling (database-free)", () => {
+  it("treats an omitted sectionId as unchanged, and empty string or null as whole-class", () => {
+    const omitted = updateExamSchema.safeParse({ name: "Midterm" })
+    expect(omitted.success).toBe(true)
+    if (omitted.success) expect(omitted.data.sectionId).toBeUndefined()
+
+    const cleared = updateExamSchema.safeParse({ name: "Midterm", sectionId: "" })
+    expect(cleared.success).toBe(true)
+    if (cleared.success) expect(cleared.data.sectionId).toBeNull()
+
+    const explicitNull = updateExamSchema.safeParse({ name: "Midterm", sectionId: null })
+    expect(explicitNull.success).toBe(true)
+    if (explicitNull.success) expect(explicitNull.data.sectionId).toBeNull()
   })
 })
