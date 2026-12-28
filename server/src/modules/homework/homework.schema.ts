@@ -17,7 +17,7 @@ const sectionIdSchema = z
  * would collapse omission to null and wipe a section on unrelated edits.
  */
 const updateSectionIdSchema = z
-  .union([uuid, z.literal("")])
+  .union([uuid, z.literal(""), z.null()])
   .optional()
   .transform((value) => (value === undefined ? undefined : value || null))
 

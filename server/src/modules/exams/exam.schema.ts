@@ -15,7 +15,7 @@ const sectionIdSchema = z
  * empty string or null clears it ("whole class"). Mirrors Homework.
  */
 const updateSectionIdSchema = z
-  .union([uuid, z.literal("")])
+  .union([uuid, z.literal(""), z.null()])
   .optional()
   .transform((value) => (value === undefined ? undefined : value || null))
 
