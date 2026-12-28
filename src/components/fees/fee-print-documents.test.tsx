@@ -178,10 +178,30 @@ describe("financial document structure", () => {
     expect(container.textContent).toContain("Received by")
   })
 
-  it("prints the session year the DTO carries", () => {
+  it("prints the session name once, without repeating its year", () => {
     const { container } = render(<ReceiptPrintDocument receipt={receipt} />)
 
-    expect(container.textContent).toContain("2025-26 2026")
+    expect(container.textContent).toContain("2025-26")
+    expect(container.textContent).not.toContain("2025-26 2026")
+  })
+
+  it("does not repeat the year in a full session name", () => {
+    const { container } = render(
+      <ReceiptPrintDocument
+        receipt={{ ...receipt, sessionName: "Academic Year 2026-2027", sessionYear: 2026 }}
+      />,
+    )
+
+    expect(container.textContent).toContain("Academic Year 2026-2027")
+    expect(container.textContent).not.toContain("Academic Year 2026-2027 2026")
+  })
+
+  it("appends the session year when the session name has none", () => {
+    const { container } = render(
+      <ReceiptPrintDocument receipt={{ ...receipt, sessionName: "Primary Session" }} />,
+    )
+
+    expect(container.textContent).toContain("Primary Session 2026")
   })
 
   it("states plainly that the receipt does not itemise fee heads", () => {
