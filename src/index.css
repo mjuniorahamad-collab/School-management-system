@@ -725,6 +725,19 @@
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+
+  /* 7. While a modal dialog is open, hide the page's own print documents.
+        Radix marks <body> with data-scroll-locked and portals the dialog to a
+        <body> sibling of #root. A page can keep a print document mounted in
+        #root (for example the student profile on the student detail page), so
+        without this rule that page document and the dialog's receipt both
+        print: page 1 is the profile, page 2 the receipt. #root never contains
+        the portal, so only the dialog's document stays visible.
+        Kept at the end of this block so it never shadows the base
+        `.print-document` rule in source-order lookups. */
+  html body[data-scroll-locked] #root .print-document {
+    display: none !important;
+  }
 }
 
 /* Wide artifacts (weekly timetable, multi-subject result sheet) opt into
