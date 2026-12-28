@@ -121,7 +121,7 @@ describe("updateHomeworkSchema (database-free)", () => {
     expect(updateHomeworkSchema.safeParse({ bogus: true }).success).toBe(false)
   })
 
-  it("treats an omitted sectionId as unchanged, an empty string as whole-class", () => {
+  it("treats an omitted sectionId as unchanged, and empty string or null as whole-class", () => {
     const omitted = updateHomeworkSchema.safeParse({ title: "New title" })
     expect(omitted.success).toBe(true)
     if (omitted.success) expect(omitted.data.sectionId).toBeUndefined()
@@ -129,6 +129,10 @@ describe("updateHomeworkSchema (database-free)", () => {
     const cleared = updateHomeworkSchema.safeParse({ title: "New title", sectionId: "" })
     expect(cleared.success).toBe(true)
     if (cleared.success) expect(cleared.data.sectionId).toBeNull()
+
+    const explicitNull = updateHomeworkSchema.safeParse({ title: "New title", sectionId: null })
+    expect(explicitNull.success).toBe(true)
+    if (explicitNull.success) expect(explicitNull.data.sectionId).toBeNull()
   })
 })
 
