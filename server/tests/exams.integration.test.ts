@@ -417,7 +417,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Exams API (integration)", () => {
       const res = await teacherAgent.get("/api/v1/exams/context")
       expect(res.status).toBe(200)
       const data = res.body.data
-      expect(data.teacherId).toBeUndefined()
+      expect(data.teacherId).toBe(fixtures.teacherLinkedId)
       const subjects = data.subjects as Array<{ code: string }>
       expect(subjects.map((s) => s.code)).toEqual(["MAT"])
       expect((data.teachers as Array<{ id: string }>).map((t) => t.id)).toEqual([
