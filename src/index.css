@@ -490,6 +490,69 @@
     padding: 2pt 4pt;
   }
 
+  /* 6f-3. Annual report card compact scale ----------------------------------
+     A short report card must fit one A4 sheet with its signatures and footer
+     note. Compress only this artifact's type, table rows, signature gap and
+     footer reserve. The shared print rules stay untouched, and a long card
+     still paginates row-by-row with the repeating footer. */
+  .print-document.print-report-card {
+    font-size: 9.5pt;
+    line-height: 1.3;
+    padding-bottom: 12mm;
+  }
+
+  .print-document.print-report-card .print-document-school-name {
+    font-size: 13pt;
+  }
+
+  .print-document.print-report-card .print-document-tagline {
+    font-size: 9pt;
+  }
+
+  .print-document.print-report-card .print-document-title {
+    font-size: 14pt;
+  }
+
+  .print-document.print-report-card .print-document-subtitle {
+    font-size: 9.5pt;
+  }
+
+  .print-document.print-report-card .print-document-section {
+    font-size: 9.5pt;
+  }
+
+  .print-document.print-report-card .print-document-label {
+    font-size: 8pt;
+  }
+
+  .print-document.print-report-card .print-document-value {
+    font-size: 9.5pt;
+  }
+
+  .print-document.print-report-card .print-document-note {
+    font-size: 7.5pt;
+    line-height: 1.25;
+  }
+
+  .print-document.print-report-card .print-document-total,
+  .print-document.print-report-card .print-document-total-emphasis {
+    font-size: 10.5pt;
+  }
+
+  .print-document.print-report-card .print-document-table-compact {
+    font-size: 8pt;
+    line-height: 1.2;
+  }
+
+  .print-document.print-report-card .print-document-table-compact th,
+  .print-document.print-report-card .print-document-table-compact td {
+    padding: 1pt 4pt;
+  }
+
+  .print-document.print-report-card .print-document-signatures-no-stamp {
+    margin-top: 4mm;
+  }
+
   /* THE border rule. It lives here and nowhere else: a document must not add its
      own per-cell border or it prints a visibly different rule from every other
      table in the app. */

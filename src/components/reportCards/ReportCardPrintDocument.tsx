@@ -147,6 +147,7 @@ export function ReportCardPrintDocument({ snapshot }: { snapshot: ReportCardSnap
 
   return (
     <PrintDocument
+      className="print-report-card"
       identity={identity}
       eyebrow="Report Cards"
       title="Annual Report Card"
