@@ -81,6 +81,14 @@ async function refreshSessionCookie(): Promise<RefreshOutcome> {
 
 const NO_REFRESH_PATHS = new Set(["/auth/login", "/auth/logout", "/auth/refresh"])
 
+/** Reads the API envelope's `data` field, including a valid `null`. */
+export function unwrapApiData<T>(body: unknown): T {
+  if (body !== null && typeof body === "object" && "data" in body) {
+    return (body as { data: T }).data
+  }
+  return body as T
+}
+
 async function request<T>(path: string, init?: RequestInit, options?: RequestOptions): Promise<T> {
   const controller = new AbortController()
   const externalSignal = init?.signal
@@ -138,8 +146,7 @@ async function request<T>(path: string, init?: RequestInit, options?: RequestOpt
       )
     }
 
-    const envelope = body as { success?: boolean; data?: T } | null
-    return (envelope?.data ?? body) as T
+    return unwrapApiData<T>(body)
   }
 
   try {

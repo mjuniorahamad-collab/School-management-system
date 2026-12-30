@@ -41,6 +41,15 @@ describe("apiClient 401 refresh flow", () => {
     expect(refreshHits).toBe(1)
   })
 
+  it("keeps a successful data: null response as null", async () => {
+    ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(async () =>
+      json({ success: true, data: null }),
+    )
+
+    const result = await api.get("/academic-calendar/session-1")
+    expect(result).toBeNull()
+  })
+
   it("does not attempt refresh for /auth/* paths", async () => {
     ;(globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(async () =>
       err(401, { message: "Invalid refresh token", code: "UNAUTHORIZED" }),

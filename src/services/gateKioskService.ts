@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "@/lib/apiClient"
+import { API_BASE_URL, unwrapApiData } from "@/lib/apiClient"
 import type {
   GateKioskStatusDto,
   GateScanRequestPayload,
@@ -68,7 +68,7 @@ async function kioskRequest<T>(
       body?.error?.code,
     )
   }
-  return (body?.data ?? body) as T
+  return unwrapApiData<T>(body)
 }
 
 export const gateKioskService = {

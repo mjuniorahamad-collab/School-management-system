@@ -32,16 +32,15 @@ export function WorkingWeekdaysCard({
   isError,
   onRetry,
 }: WorkingWeekdaysCardProps) {
-  const [selected, setSelected] = useState<WeekdayValue[]>(() =>
-    calendar ? calendar.workingWeekdays : DEFAULT_WEEKDAYS,
-  )
+  const savedWeekdays = calendar?.workingWeekdays ?? DEFAULT_WEEKDAYS
+  const [selected, setSelected] = useState<WeekdayValue[]>(savedWeekdays)
   const upsertMutation = useUpsertCalendar(sessionId)
   const confirmMutation = useConfirmCalendar(sessionId)
 
   /* eslint-disable react-hooks/set-state-in-effect -- Sync local weekday edits when the loaded calendar changes. */
   useEffect(() => {
-    setSelected(calendar ? calendar.workingWeekdays : DEFAULT_WEEKDAYS)
-  }, [calendar])
+    setSelected(savedWeekdays)
+  }, [savedWeekdays])
   /* eslint-enable react-hooks/set-state-in-effect */
 
   if (isPending) {
@@ -72,7 +71,7 @@ export function WorkingWeekdaysCard({
   }
 
   const isConfirmed = Boolean(calendar?.confirmedAt)
-  const changed = calendar ? !sameSet(selected, calendar.workingWeekdays) : true
+  const changed = calendar ? !sameSet(selected, savedWeekdays) : true
   const canSave = selected.length > 0 && changed && !upsertMutation.isPending
 
   const toggleWeekday = (weekday: WeekdayValue) => {
@@ -99,6 +98,14 @@ export function WorkingWeekdaysCard({
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
+        {!calendar && (
+          <div className="flex flex-col items-center gap-1 rounded-lg border border-dashed py-8 text-center">
+            <p className="text-sm font-medium text-foreground">No calendar set</p>
+            <p className="text-sm text-muted-foreground">
+              Choose the working weekdays below and save to create the calendar.
+            </p>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2" role="group" aria-label="Working weekdays">
           {WEEKDAYS.map((weekday) => {
             const active = selected.includes(weekday)
