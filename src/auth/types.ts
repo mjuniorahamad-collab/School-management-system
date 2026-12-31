@@ -30,3 +30,11 @@ export interface LoginInput {
   email: string
   password: string
 }
+
+/** Public self-service school sign-up payload. */
+export interface RegisterSchoolInput {
+  name: string
+  schoolName: string
+  email: string
+  password: string
+}

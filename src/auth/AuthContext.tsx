@@ -5,10 +5,15 @@ import { ApiClientError, onSignedOut } from "@/lib/apiClient"
 import { canUser } from "@/auth/can"
 import { AuthContext, ME_QUERY_KEY } from "@/auth/context"
 import type { AuthContextValue } from "@/auth/context"
-import type { LoginInput } from "@/auth/types"
+import type { LoginInput, RegisterSchoolInput } from "@/auth/types"
 import { getActiveSchoolId, setActiveSchoolId } from "@/auth/activeSchool"
 import { isAuthQueryKey, resetSessionState } from "@/auth/sessionReset"
-import { fetchMe, login as loginRequest, logout as logoutRequest } from "@/services/authService"
+import {
+  fetchMe,
+  login as loginRequest,
+  logout as logoutRequest,
+  registerSchool,
+} from "@/services/authService"
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -64,6 +69,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   )
 
+  // `signUp` uses the same session mechanics as `signIn`: the register endpoint
+  // creates the school + admin, sets the session cookies and returns the admin.
+  const signUp = useCallback(
+    async (input: RegisterSchoolInput) => {
+      const { user: newUser } = await registerSchool(input)
+      queryClient.setQueryData(ME_QUERY_KEY, { user: newUser })
+      setActiveSchoolId(newUser.school.id)
+      return newUser
+    },
+    [queryClient],
+  )
+
   const signOut = useCallback(async () => {
     try {
       await logoutRequest()
@@ -94,12 +111,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       refetch: () => void meQuery.refetch(),
       can,
       signIn,
+      signUp,
       signOut,
       memberships: user?.memberships ?? [],
       activeSchoolId: getActiveSchoolId(),
       switchSchool,
     }),
-    [user, meQuery, can, signIn, signOut, switchSchool],
+    [user, meQuery, can, signIn, signUp, signOut, switchSchool],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
