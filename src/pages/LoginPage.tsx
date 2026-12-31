@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import type { FormEvent } from "react"
-import { Navigate, useLocation, useNavigate } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 import { Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { useAuth } from "@/auth/useAuth"
@@ -111,6 +111,17 @@ export default function LoginPage() {
                 "Sign in"
               )}
             </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              New school?{" "}
+              <Link to="/register" className="font-medium text-primary hover:underline">
+                Create an account
+              </Link>
+            </p>
+            <p className="text-center text-xs text-muted-foreground">
+              <Link to="/" className="hover:text-foreground hover:underline">
+                Back to home
+              </Link>
+            </p>
           </form>
         </CardContent>
       </Card>

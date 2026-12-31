@@ -47,6 +47,7 @@ function makeAuth(user: AuthUser): AuthContextValue {
     refetch: () => {},
     can: (permission: string) => user.roles.includes("SUPER_ADMIN") || user.permissions.includes(permission),
     signIn: async () => user,
+    signUp: async () => user,
     signOut: async () => {},
     memberships: user.memberships,
     activeSchoolId: user.school.id,
