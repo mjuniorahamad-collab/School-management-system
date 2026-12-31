@@ -114,7 +114,7 @@ export function ActivatePortalPage() {
           <div className="space-y-1">
             <CardTitle className="text-xl">Set your portal password</CardTitle>
             <CardDescription>
-              Choose a password for {branding.schoolName} to finish setting up your account.
+              Choose a password to finish setting up your account.
             </CardDescription>
           </div>
         </CardHeader>
