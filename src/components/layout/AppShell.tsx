@@ -17,6 +17,10 @@ export function AppShell() {
     if (branding?.feeCurrency) setCurrency(branding.feeCurrency)
   }, [branding?.feeCurrency])
 
+  useEffect(() => {
+    if (branding?.schoolName) document.title = branding.schoolName
+  }, [branding?.schoolName])
+
   return (
     <SidebarProvider>
       <div data-print-shell className="flex h-dvh w-full overflow-hidden">
