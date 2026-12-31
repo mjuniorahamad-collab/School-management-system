@@ -25,6 +25,7 @@
     "db:migrate:runtime": "node server/dist/scripts/guarded-migrate.js deploy",
     "db:seed": "tsx server/prisma/seed.ts",
     "bootstrap:production": "tsx server/prisma/bootstrap-production.ts",
+    "onboard:school": "tsx server/prisma/onboard-school.ts",
     "permissions:reconcile": "tsx server/prisma/reconcile-permissions.ts",
     "timetable:scale:seed": "tsx scripts/timetable-scale-fixtures.ts seed",
     "timetable:scale:cleanup": "tsx scripts/timetable-scale-fixtures.ts cleanup",

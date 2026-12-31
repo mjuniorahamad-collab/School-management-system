@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { branding } from "@/config/branding"
+import { branding, deriveSchoolMonogram } from "@/config/branding"
 import { useBranding } from "@/hooks/useBranding"
 import { PRINT_DOCUMENT_CLASS, PRINT_ONLY } from "@/lib/print"
 import type { BrandingResponse } from "@/types/settings"
@@ -32,58 +32,6 @@ export type PrintLetterheadIdentity = BrandingResponse
  * needs: a register is a wide table, a schedule is a grid, a financial document is
  * a totals block. Nothing here decides an artifact's layout.
  */
-
-/**
- * Words that carry no identity in a school's name, so the derived monogram is not
- * dominated by them. "Bright Future International School" must read "BF", not
- * "BFI" or "BFIS".
- */
-const MONOGRAM_STOPWORDS = new Set([
-  "the",
-  "and",
-  "of",
-  "for",
-  "a",
-  "an",
-  "international",
-  "school",
-  "academy",
-  "college",
-  "institute",
-  "institution",
-  "public",
-  "private",
-  "senior",
-  "primary",
-])
-
-/**
- * Derives a deterministic monogram from an explicitly-configured short identity
- * or from the school name. No new branding source is introduced: it only reads
- * values the server already returns. A short single-token identity ("PSA", "BFIS")
- * is taken verbatim because it is already an acronym; anything else falls back to
- * initials of the significant words.
- */
-function deriveMonogram(shortName: string | null, schoolName: string): string {
-  const from = (source: string): string | null => {
-    const tokens = source.split(/[^A-Za-z0-9]+/).filter((token) => token !== "")
-    if (tokens.length === 0) return null
-    const compact = tokens.join("")
-    if (tokens.length === 1 && compact.length >= 2 && compact.length <= 4) {
-      return compact.toUpperCase()
-    }
-    const significant = tokens.filter(
-      (token) => token.length > 1 && !MONOGRAM_STOPWORDS.has(token.toLowerCase()),
-    )
-    const initials = (significant.length > 0 ? significant : tokens)
-      .slice(0, 3)
-      .map((token) => token.charAt(0).toUpperCase())
-      .join("")
-    return initials === "" ? null : initials
-  }
-
-  return from(shortName ?? "") ?? from(schoolName) ?? branding.schoolInitials
-}
 
 export interface PrintDocumentProps {
   /** Artifact name, e.g. "Fee Receipt". */
@@ -162,7 +110,7 @@ export function PrintLetterhead({ identity }: { identity?: PrintLetterheadIdenti
   const loaded = source !== undefined
   const schoolName = (loaded ? source.schoolName : branding.schoolName) || branding.schoolName
   const tagline = loaded ? source.tagline : branding.schoolTagline
-  const monogram = deriveMonogram(loaded ? source.schoolShortName : null, schoolName)
+  const monogram = deriveSchoolMonogram(loaded ? source.schoolShortName : null, schoolName)
 
   // Guards null AND undefined: a printed legal document must degrade to a shorter
   // letterhead rather than throw and lose the whole page if a field is ever absent.

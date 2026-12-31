@@ -247,6 +247,16 @@ export async function updateSettings(
       })
     }
 
+    // Keep the tenant's canonical School row name in step with the editable
+    // SchoolSetting.schoolName so every consumer (school switcher, memberships,
+    // settings payload) shows the same name. An empty value leaves School.name
+    // as the fallback untouched.
+    const schoolNameEntry = entries.find(([key]) => key === "schoolName")
+    const schoolNameValue = typeof schoolNameEntry?.[1] === "string" ? schoolNameEntry[1].trim() : ""
+    if (schoolNameValue !== "") {
+      await tx.school.update({ where: { id: schoolId }, data: { name: schoolNameValue } })
+    }
+
     const metadata: Record<string, unknown> = { keys: entries.map(([key]) => key) }
     for (const { key, field } of TRACKED_POLICY_SETTINGS) {
       const change = pendingChanges.get(key)

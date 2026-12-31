@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { FormEvent } from "react"
 import { Navigate, useLocation, useNavigate } from "react-router-dom"
 import { Loader2 } from "lucide-react"
@@ -23,6 +23,10 @@ export default function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
   const from = (location.state as { from?: string } | null)?.from
+
+  useEffect(() => {
+    document.title = branding.schoolName
+  }, [])
 
   if (!isLoading && user) {
     return <Navigate to={defaultLandingPath(user)} replace />

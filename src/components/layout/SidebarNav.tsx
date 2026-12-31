@@ -1,6 +1,6 @@
 import { NavLink } from "react-router-dom"
 import { useAuth } from "@/auth/useAuth"
-import { branding } from "@/config/branding"
+import { branding, deriveSchoolMonogram } from "@/config/branding"
 import { useBranding } from "@/hooks/useBranding"
 import { navigationSections } from "@/routes/navigation"
 import { cn } from "@/lib/utils"
@@ -18,12 +18,17 @@ interface SidebarNavProps {
 export function SidebarBrand({ collapsed }: { collapsed?: boolean }) {
   const { data } = useBranding()
   const schoolName = data?.schoolName || branding.schoolName
-  const schoolTagline = data?.tagline || branding.schoolTagline
+  // The build-time fallback belongs to the old default school: once the
+  // tenant's branding is loaded, an unset tagline stays empty.
+  const schoolTagline = data ? (data.tagline ?? "") : branding.schoolTagline
+  const initials = data
+    ? deriveSchoolMonogram(data.schoolShortName ?? null, schoolName)
+    : branding.schoolInitials
 
   return (
     <div className={cn("flex items-center gap-3 px-5", collapsed && "justify-center px-0")}>
       <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-card">
-        {branding.schoolInitials}
+        {initials}
       </div>
       {!collapsed && (
         <div className="min-w-0 leading-tight">
