@@ -207,7 +207,9 @@ async function bootstrap(): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const school = await tx.school.upsert({
       where: { code: SCHOOL_CODE },
-      update: { name: SCHOOL_NAME, status: "ACTIVE" },
+      // Never overwrite an existing school's name: the owner may have renamed
+      // it after bootstrap. Only repair its status.
+      update: { status: "ACTIVE" },
       create: { name: SCHOOL_NAME, code: SCHOOL_CODE, status: "ACTIVE" },
     })
 
