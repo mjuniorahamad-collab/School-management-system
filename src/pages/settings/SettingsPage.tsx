@@ -16,8 +16,8 @@ import {
 } from "@/types/settings"
 
 const schoolFields: SectionField[] = [
-  { key: "schoolName", label: "School name", type: "text", placeholder: "Bright Future International School" },
-  { key: "schoolShortName", label: "Short name", type: "text", placeholder: "BFIS" },
+  { key: "schoolName", label: "School name", type: "text", placeholder: "e.g. Green Valley Public School" },
+  { key: "schoolShortName", label: "Short name", type: "text", placeholder: "e.g. GVPS" },
   { key: "tagline", label: "Tagline", type: "text", placeholder: "Excellence in education" },
   { key: "primaryColor", label: "Primary color (hex)", type: "text", placeholder: "#4f46e5" },
   { key: "contactPhone", label: "Contact phone", type: "text", placeholder: "+1 555 000 0000" },
