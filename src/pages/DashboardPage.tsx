@@ -1,6 +1,7 @@
 import { Banknote, Presentation, School, Users } from "lucide-react"
 import { PageContainer } from "@/components/layout/PageContainer"
 import { StatCard } from "@/components/dashboard/StatCard"
+import { SetupChecklist } from "@/components/dashboard/SetupChecklist"
 import { AttendanceOverview } from "@/components/dashboard/AttendanceOverview"
 import { FeesCollectionCard } from "@/components/dashboard/FeesCollectionCard"
 import { RecentStudents } from "@/components/dashboard/RecentStudents"
@@ -34,6 +35,7 @@ export function DashboardPage() {
 
   return (
     <PageContainer>
+      <SetupChecklist />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {isPending &&
           Array.from({ length: statCount }).map((_, index) => (
