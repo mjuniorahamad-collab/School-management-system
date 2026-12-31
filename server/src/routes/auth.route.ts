@@ -5,6 +5,7 @@ import {
   logoutHandler,
   meHandler,
   refreshHandler,
+  registerSchoolHandler,
 } from "../controllers/auth.controller.js"
 import { requireAuth } from "../middleware/requireAuth.js"
 import { rateLimit } from "../middleware/rateLimit.js"
@@ -23,6 +24,8 @@ const authRateLimit = rateLimit({
 
 authRouter.post("/login", authRateLimit, loginHandler)
 authRouter.post("/refresh", authRateLimit, refreshHandler)
+// Public self-service school sign-up (creates an empty tenant + SCHOOL_ADMIN).
+authRouter.post("/register-school", authRateLimit, registerSchoolHandler)
 
 // Everything below requires an authenticated session.
 authRouter.use(requireAuth)

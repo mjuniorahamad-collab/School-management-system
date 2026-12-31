@@ -10,6 +10,7 @@ import {
 import { unauthorizedError } from "../lib/ApiError.js"
 import { parseWithZod } from "../lib/validation.js"
 import { doLogin, doLogout, doRefresh } from "../services/auth.service.js"
+import { doRegisterSchool } from "../services/register-school.service.js"
 import { ok } from "../lib/response.js"
 
 const loginSchema = z.object({
@@ -31,6 +32,35 @@ export const loginHandler: RequestHandler = async (req, res) => {
   const { user, tokens } = await doLogin(input, { schoolId: requestedSchoolId || undefined })
   setAuthCookies(res, tokens.accessToken, tokens.refreshToken)
   res.json(ok({ user }))
+}
+
+const registerSchoolSchema = z.object({
+  name: z.string().trim().min(1, "Your name is required").max(150, "Name is too long"),
+  schoolName: z
+    .string()
+    .trim()
+    .min(2, "School name must be at least 2 characters")
+    .max(150, "School name is too long"),
+  email: z
+    .string()
+    .trim()
+    .max(254, "Email is too long")
+    .pipe(z.email("A valid email address is required")),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(200, "Password is too long"),
+})
+
+/**
+ * Public self-service sign-up: creates a new empty school and its SCHOOL_ADMIN
+ * administrator, then signs that administrator in (same session cookies as login).
+ */
+export const registerSchoolHandler: RequestHandler = async (req, res) => {
+  const input = parseWithZod(registerSchoolSchema, req.body, "Invalid registration details")
+  const { user, tokens } = await doRegisterSchool(input)
+  setAuthCookies(res, tokens.accessToken, tokens.refreshToken)
+  res.status(201).json(ok({ user }))
 }
 
 export const refreshHandler: RequestHandler = async (req, res) => {

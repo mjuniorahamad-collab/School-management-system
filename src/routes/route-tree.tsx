@@ -1,21 +1,15 @@
 import { lazy, Suspense } from "react"
-import { createBrowserRouter, Navigate, Outlet } from "react-router-dom"
+import { createBrowserRouter, Outlet } from "react-router-dom"
 import { AppShell } from "@/components/layout/AppShell"
 import { RouteFallback } from "@/components/shared/RouteFallback"
+import LandingPage from "@/pages/LandingPage"
 import LoginPage from "@/pages/LoginPage"
+import RegisterPage from "@/pages/RegisterPage"
 import { NotFoundPage } from "@/pages/NotFoundPage"
-import { useAuth } from "@/auth/useAuth"
-import { defaultLandingPath } from "@/auth/routing"
 import { ProtectedRoute } from "@/routes/ProtectedRoute"
 import { AdminRoute } from "@/routes/AdminRoute"
 import { TeacherRoute } from "@/routes/TeacherRoute"
 import { TeacherShell } from "@/components/layout/TeacherShell"
-
-/** Redirects the app root to the role-appropriate landing page. */
-function LandingRedirect() {
-  const { user } = useAuth()
-  return <Navigate to={defaultLandingPath(user)} replace />
-}
 
 // Feature pages are lazy-loaded so the initial login shell does not pull in
 // chart/reporting (recharts/d3), command-palette (cmdk) or other heavy modules
@@ -164,9 +158,19 @@ const TeacherExamsPage = lazy(() =>
 const DASHBOARD_PATH = "/dashboard"
 
 export const router = createBrowserRouter([
+  // Public pages: landing, sign-up and sign-in. A signed-in user opening "/"
+  // or "/register" is redirected to their dashboard by the page itself.
+  {
+    path: "/",
+    element: <LandingPage />,
+  },
   {
     path: "/login",
     element: <LoginPage />,
+  },
+  {
+    path: "/register",
+    element: <RegisterPage />,
   },
   {
     path: "/activate",
@@ -219,7 +223,6 @@ export const router = createBrowserRouter([
       </ProtectedRoute>
     ),
     children: [
-      { index: true, element: <LandingRedirect /> },
       // Implemented modules use lazy-loaded pages inside a shared Suspense so
       // each chunk loads on demand with a lightweight, non-blocking fallback.
       {
