@@ -21,6 +21,8 @@ export const REPORT_CARD_INVALID_PDF = "REPORT_CARD_INVALID_PDF"
 export const REPORT_CARD_SIGNATORIES_REQUIRED = "REPORT_CARD_SIGNATORIES_REQUIRED"
 export const REPORT_CARD_SIGNATORIES_INVALID = "REPORT_CARD_SIGNATORIES_INVALID"
 export const REPORT_CARD_SESSION_NOT_ENDED = "REPORT_CARD_SESSION_NOT_ENDED"
+export const EMAIL_ALREADY_EXISTS = "EMAIL_ALREADY_EXISTS"
+export const SCHOOL_ALREADY_EXISTS = "SCHOOL_ALREADY_EXISTS"
 
 /**
  * Error thrown by services/controllers for expected, client-relevant failures.
@@ -70,6 +72,11 @@ export function invalidCredentialsError(message = "Invalid email or password"): 
 
 export function accountDisabledError(message = "This account is disabled or suspended"): ApiError {
   return new ApiError(403, ACCOUNT_DISABLED, message)
+}
+
+/** A uniqueness conflict on sign-up (email or school identity already used). */
+export function conflictError(code: string, message: string): ApiError {
+  return new ApiError(409, code, message)
 }
 
 /**
