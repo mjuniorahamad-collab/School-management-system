@@ -70,16 +70,20 @@ function CreateBookDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <BookFormContent
-        title="Add Book"
-        description="Add a new title to the library catalogue."
-        value={value}
-        setValue={setValue}
-        errors={errors}
-        submit={submit}
-        submitLabel={createBook.isPending ? "Saving..." : "Add book"}
-        onOpenChange={onOpenChange}
-      />
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Add Book</DialogTitle>
+          <DialogDescription>Add a new title to the library catalogue.</DialogDescription>
+        </DialogHeader>
+        <BookFormContent
+          value={value}
+          setValue={setValue}
+          errors={errors}
+          submit={submit}
+          submitLabel={createBook.isPending ? "Saving..." : "Add book"}
+          onOpenChange={onOpenChange}
+        />
+      </DialogContent>
     </Dialog>
   )
 }
@@ -127,7 +131,7 @@ function EditBookDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Edit Book</DialogTitle>
           <DialogDescription>Update the bibliographic record for this title.</DialogDescription>
@@ -169,8 +173,6 @@ function EditBookInner({
 
   return (
     <BookFormContent
-      title="Edit Book"
-      description="Update the bibliographic record for this title."
       value={value}
       setValue={setValue}
       errors={errors}
@@ -182,8 +184,6 @@ function EditBookInner({
 }
 
 function BookFormContent({
-  title,
-  description,
   value,
   setValue,
   errors,
@@ -191,8 +191,6 @@ function BookFormContent({
   submitLabel,
   onOpenChange,
 }: {
-  title: string
-  description: string
   value: BookFormValue
   setValue: (value: BookFormValue) => void
   errors: BookFormError[]
@@ -201,129 +199,120 @@ function BookFormContent({
   onOpenChange: (open: boolean) => void
 }) {
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription>{description}</DialogDescription>
-      </DialogHeader>
-
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="book-title">Title</Label>
-            <Input
-              id="book-title"
-              value={value.title}
-              onChange={(event) => setValue({ ...value, title: event.target.value })}
-              placeholder="e.g. To Kill a Mockingbird"
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="book-author">Author</Label>
-            <Input
-              id="book-author"
-              value={value.author}
-              onChange={(event) => setValue({ ...value, author: event.target.value })}
-              placeholder="e.g. Harper Lee"
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="book-isbn">ISBN</Label>
-            <Input
-              id="book-isbn"
-              value={value.isbn}
-              onChange={(event) => setValue({ ...value, isbn: event.target.value })}
-              placeholder="e.g. 978-0-06-112008-4"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="book-publisher">Publisher</Label>
-            <Input
-              id="book-publisher"
-              value={value.publisher}
-              onChange={(event) => setValue({ ...value, publisher: event.target.value })}
-              placeholder="e.g. J.B. Lippincott"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="book-edition">Edition</Label>
-            <Input
-              id="book-edition"
-              value={value.edition}
-              onChange={(event) => setValue({ ...value, edition: event.target.value })}
-              placeholder="e.g. 1st Edition"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="book-category">Category</Label>
-            <Select
-              value={value.category}
-              onValueChange={(category) => setValue({ ...value, category: category as BookFormValue["category"] })}
-            >
-              <SelectTrigger id="book-category">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LIBRARY_CATEGORY_OPTIONS.map((category) => (
-                  <SelectItem key={category} value={category}>
-                    {LIBRARY_CATEGORY_LABELS[category]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="book-language">Language</Label>
-            <Input
-              id="book-language"
-              value={value.language}
-              onChange={(event) => setValue({ ...value, language: event.target.value })}
-              placeholder="e.g. English"
-            />
-          </div>
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="book-description">Description</Label>
-            <Textarea
-              id="book-description"
-              value={value.description}
-              onChange={(event) => setValue({ ...value, description: event.target.value })}
-              rows={3}
-              placeholder="A short summary of the title (optional)."
-            />
-          </div>
-          <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="book-cover">Cover image URL</Label>
-            <Input
-              id="book-cover"
-              type="url"
-              value={value.coverUrl}
-              onChange={(event) => setValue({ ...value, coverUrl: event.target.value })}
-              placeholder="https://… (optional)"
-            />
-          </div>
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="book-title">Title</Label>
+          <Input
+            id="book-title"
+            value={value.title}
+            onChange={(event) => setValue({ ...value, title: event.target.value })}
+            placeholder="e.g. To Kill a Mockingbird"
+            required
+          />
         </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="book-author">Author</Label>
+          <Input
+            id="book-author"
+            value={value.author}
+            onChange={(event) => setValue({ ...value, author: event.target.value })}
+            placeholder="e.g. Harper Lee"
+            required
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="book-isbn">ISBN</Label>
+          <Input
+            id="book-isbn"
+            value={value.isbn}
+            onChange={(event) => setValue({ ...value, isbn: event.target.value })}
+            placeholder="e.g. 978-0-06-112008-4"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="book-publisher">Publisher</Label>
+          <Input
+            id="book-publisher"
+            value={value.publisher}
+            onChange={(event) => setValue({ ...value, publisher: event.target.value })}
+            placeholder="e.g. J.B. Lippincott"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="book-edition">Edition</Label>
+          <Input
+            id="book-edition"
+            value={value.edition}
+            onChange={(event) => setValue({ ...value, edition: event.target.value })}
+            placeholder="e.g. 1st Edition"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="book-category">Category</Label>
+          <Select
+            value={value.category}
+            onValueChange={(category) => setValue({ ...value, category: category as BookFormValue["category"] })}
+          >
+            <SelectTrigger id="book-category">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LIBRARY_CATEGORY_OPTIONS.map((category) => (
+                <SelectItem key={category} value={category}>
+                  {LIBRARY_CATEGORY_LABELS[category]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="book-language">Language</Label>
+          <Input
+            id="book-language"
+            value={value.language}
+            onChange={(event) => setValue({ ...value, language: event.target.value })}
+            placeholder="e.g. English"
+          />
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="book-description">Description</Label>
+          <Textarea
+            id="book-description"
+            value={value.description}
+            onChange={(event) => setValue({ ...value, description: event.target.value })}
+            rows={3}
+            placeholder="A short summary of the title (optional)."
+          />
+        </div>
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="book-cover">Cover image URL</Label>
+          <Input
+            id="book-cover"
+            type="url"
+            value={value.coverUrl}
+            onChange={(event) => setValue({ ...value, coverUrl: event.target.value })}
+            placeholder="https://… (optional)"
+          />
+        </div>
+      </div>
 
-        {errors.length > 0 && (
-          <ul className="flex flex-col gap-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
-            {errors.map((error) => (
-              <li key={error.field}>{error.message}</li>
-            ))}
-          </ul>
-        )}
+      {errors.length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          {errors.map((error) => (
+            <li key={error.field}>{error.message}</li>
+          ))}
+        </ul>
+      )}
 
-        <DialogFooter>
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={submitLabel.startsWith("Saving")}>
-              {submitLabel}
-            </Button>
-          </div>
-        </DialogFooter>
-      </form>
-    </>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={submitLabel.startsWith("Saving")}>
+          {submitLabel}
+        </Button>
+      </DialogFooter>
+    </form>
   )
 }
