@@ -7,6 +7,8 @@ import {
 import { getPrisma } from "../../lib/database.js"
 import { toMoney } from "../../lib/money.js"
 import type { AuthUser } from "../../types/auth.js"
+import type { ReportCardSnapshotV2 } from "../report-cards/report-card.snapshot-v2.js"
+import { getReportCardArchive } from "../report-cards/report-card.artifact.service.js"
 import { recordAudit, resolveAuditActor } from "../audit-logs/audit-log.service.js"
 import { buildPortalLinkNotificationTitle } from "../notifications/notification.rules.js"
 import { emitNotifications } from "../notifications/notification.service.js"
@@ -30,6 +32,8 @@ import type {
   PortalNoticeView,
   PortalNoticesResult,
   PortalOverview,
+  PortalReportCardsResult,
+  PortalReportCardView,
   PortalResultsResult,
   PortalSession,
   PortalTaskView,
@@ -564,6 +568,153 @@ export async function getResults(
     student: { id: student.id, name: studentName(student), admissionNumber: student.admissionNumber },
     results: flat,
   }
+}
+
+function toSnapshotV2(snapshot: unknown): ReportCardSnapshotV2 | null {
+  if (!snapshot || typeof snapshot !== "object") return null
+  const version = (snapshot as { schemaVersion?: unknown }).schemaVersion
+  return version === 2 ? (snapshot as unknown as ReportCardSnapshotV2) : null
+}
+
+/**
+ * Issued report cards for one linked child (docs/report-card.md §10). Only
+ * `ISSUED` versions are ever returned: DRAFT, PENDING_ARCHIVE, SUPERSEDED and
+ * VOID versions stay hidden from the portal. `hasArchive` is true only when a
+ * confirmed PDF artifact exists for the version; the portal must never claim an
+ * archived PDF when there is none (§9a).
+ */
+export async function getReportCards(
+  auth: AuthUser,
+  studentId: string,
+): Promise<PortalReportCardsResult> {
+  const prisma = await requirePrisma()
+  const schoolId = auth.school.id
+  const owned = await resolveOwnedStudentIds(prisma, auth.id, schoolId)
+  const student = await requireOwnedStudent(prisma, schoolId, owned, studentId)
+
+  const cards = await prisma.reportCard.findMany({
+    where: { schoolId, studentId, status: "ISSUED" },
+    orderBy: [{ issuedAt: "desc" }, { version: "desc" }],
+    select: {
+      id: true,
+      version: true,
+      academicSessionId: true,
+      classId: true,
+      sectionId: true,
+      issuedAt: true,
+      overallResult: true,
+      overallPercentage: true,
+      failedCount: true,
+      resolvedSubjectCount: true,
+      snapshot: true,
+      artifacts: { select: { confirmedAt: true } },
+    },
+  })
+
+  // Legacy v1 snapshots carry ids only, so resolve display labels in bulk. v2
+  // snapshots are read from the frozen snapshot below and never touch live rows
+  // for names.
+  const v1SessionIds = new Set<string>()
+  const v1ClassIds = new Set<string>()
+  const v1SectionIds = new Set<string>()
+  for (const card of cards) {
+    if (toSnapshotV2(card.snapshot)) continue
+    v1SessionIds.add(card.academicSessionId)
+    v1ClassIds.add(card.classId)
+    if (card.sectionId) v1SectionIds.add(card.sectionId)
+  }
+  const sessionRows =
+    v1SessionIds.size > 0
+      ? await prisma.academicSession.findMany({
+          where: { schoolId, id: { in: [...v1SessionIds] } },
+          select: { id: true, name: true },
+        })
+      : []
+  const classRows =
+    v1ClassIds.size > 0
+      ? await prisma.class.findMany({
+          where: { schoolId, id: { in: [...v1ClassIds] } },
+          select: { id: true, name: true },
+        })
+      : []
+  const sectionRows =
+    v1SectionIds.size > 0
+      ? await prisma.section.findMany({
+          where: { classId: { in: [...v1ClassIds] }, id: { in: [...v1SectionIds] } },
+          select: { id: true, name: true },
+        })
+      : []
+  const sessionNames = new Map(sessionRows.map((row) => [row.id, row.name]))
+  const classNames = new Map(classRows.map((row) => [row.id, row.name]))
+  const sectionNames = new Map(sectionRows.map((row) => [row.id, row.name]))
+
+  const views: PortalReportCardView[] = cards.map((card) => {
+    const snapshotV2 = toSnapshotV2(card.snapshot)
+    const sessionName = snapshotV2
+      ? snapshotV2.session.name
+      : (sessionNames.get(card.academicSessionId) ?? "Unknown session")
+    const className = snapshotV2
+      ? snapshotV2.class.name
+      : (classNames.get(card.classId) ?? null)
+    const sectionName = snapshotV2
+      ? (snapshotV2.section?.name ?? null)
+      : card.sectionId
+        ? (sectionNames.get(card.sectionId) ?? null)
+        : null
+    return {
+      id: card.id,
+      version: card.version,
+      academicSessionId: card.academicSessionId,
+      sessionName,
+      className,
+      sectionName,
+      issuedAt: card.issuedAt ? card.issuedAt.toISOString() : null,
+      overallResult: card.overallResult,
+      overallPercentage:
+        card.overallPercentage === null ? null : toMoney(card.overallPercentage),
+      failedCount: card.failedCount,
+      resolvedSubjectCount: card.resolvedSubjectCount,
+      hasArchive: card.artifacts.some((artifact) => artifact.confirmedAt !== null),
+      snapshotV2,
+    }
+  })
+
+  return {
+    student: { id: student.id, name: studentName(student), admissionNumber: student.admissionNumber },
+    cards: views,
+  }
+}
+
+/**
+ * Streams the archived PDF of an ISSUED card owned by the actor's linked child.
+ * Any other status (including VOID and SUPERSEDED) or a missing/unconfirmed
+ * artifact resolves to 404 so the portal never exposes a non-issued document.
+ */
+export async function getReportCardArchiveForPortal(
+  auth: AuthUser,
+  studentId: string,
+  reportCardId: string,
+): Promise<{ buffer: Buffer }> {
+  const prisma = await requirePrisma()
+  const schoolId = auth.school.id
+  const owned = await resolveOwnedStudentIds(prisma, auth.id, schoolId)
+  await requireOwnedStudent(prisma, schoolId, owned, studentId)
+
+  const card = await prisma.reportCard.findFirst({
+    where: { id: reportCardId, studentId, schoolId, status: "ISSUED" },
+    select: { id: true },
+  })
+  if (!card) throw notFoundError("Report card not found")
+
+  const artifact = await prisma.reportCardArtifact.findFirst({
+    where: { reportCardId, schoolId, confirmedAt: { not: null } },
+    select: { id: true },
+  })
+  if (!artifact) throw notFoundError("Report card archive not found")
+
+  const archive = await getReportCardArchive(reportCardId, schoolId)
+  if (!archive) throw notFoundError("Report card archive not found")
+  return archive
 }
 
 export async function getTasks(

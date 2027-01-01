@@ -68,6 +68,10 @@ export const reportCardService = {
   issue(id: string): Promise<ReportCardDetail> {
     return api.post<ReportCardDetail>(`/report-cards/${id}/issue`, undefined)
   },
+  /** ISSUED → VOID; a reason is required and recorded on the card and audit trail. */
+  void(id: string, reason: string): Promise<ReportCardDetail> {
+    return api.post<ReportCardDetail>(`/report-cards/${id}/void`, { reason })
+  },
   /**
    * Uploads and confirms the version's PDF archive (multipart, field "pdf").
    * The endpoint is POST, hence `postForm` rather than `putForm`.

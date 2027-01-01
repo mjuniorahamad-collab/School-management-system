@@ -4,6 +4,8 @@
 // ownership-scoped server-side; the API surface has no admin "list everyone"
 // semantics.
 
+import type { ReportCardSnapshotV2 } from "@/types/reportCard"
+
 export type PortalActorKind = "GUARDIAN" | "STUDENT"
 export type PortalLinkProfileType = "STUDENT" | "GUARDIAN"
 
@@ -142,6 +144,29 @@ export interface PortalResultsResult {
   session: PortalSession
   student: { id: string; name: string; admissionNumber: string }
   results: PortalExamResult[]
+}
+
+export interface PortalReportCardView {
+  id: string
+  version: number
+  academicSessionId: string
+  sessionName: string
+  className: string | null
+  sectionName: string | null
+  issuedAt: string | null
+  overallResult: "PASS" | "FAIL" | "UNRESOLVED" | "REQUIRES_REVIEW" | null
+  overallPercentage: number | null
+  failedCount: number | null
+  resolvedSubjectCount: number | null
+  /** True only when a confirmed archived PDF exists for this issued version. */
+  hasArchive: boolean
+  /** Frozen v2 snapshot, when the card carries one; null for legacy snapshots. */
+  snapshotV2: ReportCardSnapshotV2 | null
+}
+
+export interface PortalReportCardsResult {
+  student: { id: string; name: string; admissionNumber: string }
+  cards: PortalReportCardView[]
 }
 
 export interface PortalTaskView {

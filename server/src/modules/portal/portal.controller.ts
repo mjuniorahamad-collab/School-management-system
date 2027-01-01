@@ -75,6 +75,29 @@ export const getResultsHandler: RequestHandler = async (req, res) => {
   res.json(ok(await portalService.getResults(auth, routeParam(req.params.studentId), query.sessionId)))
 }
 
+/** Issued report cards for one linked child. Ownership checked in the service. */
+export const getReportCardsHandler: RequestHandler = async (req, res) => {
+  const auth = requireAuth(req)
+  res.json(ok(await portalService.getReportCards(auth, routeParam(req.params.studentId))))
+}
+
+/**
+ * Authenticated, ownership-scoped serving of an ISSUED card's archived PDF.
+ * Only the school's confirmed archive is streamed; a VOID, DRAFT or SUPERSEDED
+ * card, or a card with no confirmed archive, resolves to 404.
+ */
+export const getReportCardArchiveHandler: RequestHandler = async (req, res) => {
+  const auth = requireAuth(req)
+  const archive = await portalService.getReportCardArchiveForPortal(
+    auth,
+    routeParam(req.params.studentId),
+    routeParam(req.params.reportCardId),
+  )
+  res.setHeader("Content-Type", "application/pdf")
+  res.setHeader("Cache-Control", "private, no-store")
+  res.send(archive.buffer)
+}
+
 export const getTasksHandler: RequestHandler = async (req, res) => {
   const query = parseWithZod(portalListQuerySchema, req.query, "Invalid tasks query")
   const auth = requireAuth(req)

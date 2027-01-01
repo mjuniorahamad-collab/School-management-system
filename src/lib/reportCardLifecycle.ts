@@ -90,12 +90,17 @@ export function describeReportCardScope(
 
 /**
  * Statuses that can legitimately have a PDF archive to retrieve. A DRAFT has no
- * archive (publishing precedes upload); a VOID version is never produced today.
- * This gates the download affordance only — the server remains authoritative and
- * returns 404 when no archive exists.
+ * archive (publishing precedes upload); a VOID version keeps its archived PDF
+ * for school records. This gates the download affordance only — the server
+ * remains authoritative and returns 404 when no archive exists.
  */
 export function canDownloadReportCardArchive(status: string | null | undefined): boolean {
-  return status === "PENDING_ARCHIVE" || status === "ISSUED" || status === "SUPERSEDED"
+  return (
+    status === "PENDING_ARCHIVE" ||
+    status === "ISSUED" ||
+    status === "SUPERSEDED" ||
+    status === "VOID"
+  )
 }
 
 /** Newest-first ordering by version (the API returns createdAt order). */

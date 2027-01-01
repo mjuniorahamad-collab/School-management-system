@@ -12,6 +12,8 @@ import {
   getLinkCandidatesHandler,
   getNoticesHandler,
   getOverviewHandler,
+  getReportCardArchiveHandler,
+  getReportCardsHandler,
   getResultsHandler,
   getTasksHandler,
   getTransportHandler,
@@ -34,6 +36,12 @@ portalMeRouter.get("/children/:studentId/photo", getChildPhotoHandler)
 portalMeRouter.get("/children/:studentId/attendance", getAttendanceHandler)
 portalMeRouter.get("/children/:studentId/fees", getFeesHandler)
 portalMeRouter.get("/children/:studentId/results", getResultsHandler)
+// Issued report cards only; drafts, superseded and void versions are never exposed.
+portalMeRouter.get("/children/:studentId/report-cards", getReportCardsHandler)
+portalMeRouter.get(
+  "/children/:studentId/report-cards/:reportCardId/archive",
+  getReportCardArchiveHandler,
+)
 portalMeRouter.get("/children/:studentId/tasks", getTasksHandler)
 portalMeRouter.get("/children/:studentId/transport", getTransportHandler)
 portalMeRouter.get("/children/:studentId/library", getLibraryLoansHandler)

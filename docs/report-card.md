@@ -330,6 +330,18 @@ Failure/retry: the version stays `PENDING_ARCHIVE`; retries re-upload; no issue 
 valid artifact exists. Cancellation discards a draft; an issued version can only be
 `VOID`/superseded, never deleted.
 
+### 9b. Voiding an issued version
+
+`POST /api/v1/report-cards/:id/void` (permission `report-cards:publish`) moves an
+`ISSUED` version to `VOID` with a required reason (3–500 characters). It stores
+`voidedAt`, `voidedByUserId` and `voidReason` on the card, takes the same
+student-scope lock as publish/issue, and writes a `STATUS_CHANGE` audit row for
+the `REPORT_CARD` entity in the same transaction. Publish and issue also write
+`PUBLISH` / `ISSUE` audit rows for `REPORT_CARD`. A VOID card is never deleted:
+its PDF archive stays downloadable by the school for records, but the parent
+portal no longer serves it. Only `ISSUED` can be voided; a lost race or any other
+status returns `REPORT_CARD_INVALID_STATE`.
+
 Per-student workload: the manual workflow costs one save→upload→confirm per student;
 server-side generation (Option A) would be automatic but requires a headless
 Chromium/deployment dependency and is **not introduced without explicit approval**.
@@ -352,7 +364,16 @@ When a school disables PDF archiving (`requireReportCardPdfArchive = false`):
 ## 10. Portal
 
 - Exposes ONLY `ISSUED` published cards for the guardian's linked children.
-- Never exposes drafts or other tenants.
+- Never exposes drafts or other tenants. SUPERSEDED, PENDING_ARCHIVE and VOID
+  versions are hidden.
+- `GET /api/v1/me/children/:studentId/report-cards` lists issued cards (with the
+  frozen v2 snapshot, when present) and `hasArchive`, which is true only when a
+  confirmed PDF artifact exists.
+- `GET /api/v1/me/children/:studentId/report-cards/:reportCardId/archive`
+  streams the archived PDF for an ISSUED card only; ownership is checked
+  server-side and any other status or a missing/unconfirmed archive returns 404.
+- When a card has no archived PDF, the portal labels it as having none and never
+  shows a download affordance.
 
 ## 11. Proposed data-model additions
 

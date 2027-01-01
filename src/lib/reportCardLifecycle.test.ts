@@ -77,11 +77,11 @@ describe("canDownloadReportCardArchive", () => {
     expect(canDownloadReportCardArchive("PENDING_ARCHIVE")).toBe(true)
     expect(canDownloadReportCardArchive("ISSUED")).toBe(true)
     expect(canDownloadReportCardArchive("SUPERSEDED")).toBe(true)
+    expect(canDownloadReportCardArchive("VOID")).toBe(true)
   })
 
-  it("rejects draft/void/unknown", () => {
+  it("rejects draft/unknown", () => {
     expect(canDownloadReportCardArchive("DRAFT")).toBe(false)
-    expect(canDownloadReportCardArchive("VOID")).toBe(false)
     expect(canDownloadReportCardArchive(null)).toBe(false)
     expect(canDownloadReportCardArchive(undefined)).toBe(false)
   })

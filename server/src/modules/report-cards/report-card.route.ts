@@ -15,6 +15,7 @@ import {
   publishReportCardHandler,
   reportCardUploadErrorHandler,
   serveReportCardArchiveHandler,
+  voidReportCardHandler,
 } from "./report-card.controller.js"
 
 export const reportCardsRouter: Router = Router()
@@ -51,6 +52,12 @@ reportCardsRouter.post(
   "/:id/issue",
   requirePermission("report-cards:publish"),
   issueReportCardHandler,
+)
+// Voiding an issued version reuses `report-cards:publish`, like issuing.
+reportCardsRouter.post(
+  "/:id/void",
+  requirePermission("report-cards:publish"),
+  voidReportCardHandler,
 )
 // Upload + visual confirmation in one action (§9.3). Rate limited per client
 // like every other multipart route; the parser enforces the PDF size limit

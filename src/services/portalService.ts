@@ -12,6 +12,7 @@ import type {
   PortalLinksResult,
   PortalNoticesResult,
   PortalOverview,
+  PortalReportCardsResult,
   PortalResultsResult,
   ProvisionPortalAccountPayload,
   ProvisionPortalAccountResult,
@@ -28,6 +29,15 @@ function queryString(query: Record<string, string | undefined>): string {
     if (value !== undefined && value !== "") params.set(key, value)
   }
   return params.toString()
+}
+
+/**
+ * Base-relative URL for an issued report card's archived PDF through the
+ * ownership-scoped portal route. Callers prepend `API_BASE_URL` and render an
+ * authenticated `<a download>`.
+ */
+export function buildPortalReportCardArchiveUrl(studentId: string, reportCardId: string): string {
+  return `/me/children/${studentId}/report-cards/${reportCardId}/archive`
 }
 
 /**
@@ -61,6 +71,10 @@ export const portalService = {
   getResults(studentId: string, sessionId?: string): Promise<PortalResultsResult> {
     const qs = queryString({ sessionId })
     return api.get<PortalResultsResult>(`/me/children/${studentId}/results${qs ? `?${qs}` : ""}`)
+  },
+
+  getReportCards(studentId: string): Promise<PortalReportCardsResult> {
+    return api.get<PortalReportCardsResult>(`/me/children/${studentId}/report-cards`)
   },
 
   getTasks(studentId: string, sessionId?: string): Promise<PortalTasksResult> {

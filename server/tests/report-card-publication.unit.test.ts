@@ -125,6 +125,12 @@ function makePublishHarness(
       findMany: vi.fn(async () => []),
       create: vi.fn(async () => card),
     },
+    auditLog: {
+      create: vi.fn(async (args: Record<string, unknown>) => {
+        rec("auditLog.create", args)
+        return { id: "audit-1" }
+      }),
+    },
     $queryRaw: vi.fn(async () => {
       rec("lock", {})
       return [{ id: STUDENT_ID }]
@@ -445,6 +451,17 @@ describe("publishReportCard — frozen-snapshot preconditions (database-free)", 
     await publishReportCard(CARD_ID, ACTOR)
     const data = callsOf(harness.calls, "reportCard.updateMany")[0]!.data as Record<string, unknown>
     expect(Object.keys(data).sort()).toEqual(["publishedAt", "publishedByUserId", "status"])
+  })
+
+  it("writes a PUBLISH audit row for the REPORT_CARD entity", async () => {
+    const harness = makePublishHarness()
+    await publishReportCard(CARD_ID, ACTOR)
+    const audit = callsOf(harness.calls, "auditLog.create")
+    expect(audit).toHaveLength(1)
+    const data = audit[0]!.data as Record<string, unknown>
+    expect(data.action).toBe("PUBLISH")
+    expect(data.entityType).toBe("REPORT_CARD")
+    expect(data.entityId).toBe(CARD_ID)
   })
 })
 

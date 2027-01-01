@@ -57,6 +57,14 @@ export function usePortalResults(studentId: string | null, sessionId?: string) {
   })
 }
 
+export function usePortalReportCards(studentId: string | null) {
+  return useQuery({
+    queryKey: ["portal", "report-cards", studentId],
+    queryFn: () => portalService.getReportCards(studentId ?? ""),
+    enabled: Boolean(studentId),
+  })
+}
+
 export function usePortalTasks(studentId: string | null, sessionId?: string) {
   return useQuery({
     queryKey: ["portal", "tasks", studentId, sessionId],

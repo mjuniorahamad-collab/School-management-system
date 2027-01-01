@@ -47,6 +47,20 @@ export function useIssueReportCard() {
   })
 }
 
+/** ISSUED → VOID; invalidates lists and the affected detail. */
+export function useVoidReportCard() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason: string }) => reportCardService.void(id, reason),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: reportCardKeys.all })
+      toast.success("Report card voided")
+    },
+    onError: (e: Error) =>
+      toast.error("Could not void report card", { description: reportCardErrorMessage(e) }),
+  })
+}
+
 /** Uploads and confirms the version's PDF archive (multipart field "pdf"). */
 export function useAttachReportCardArchive(id: string) {
   const qc = useQueryClient()

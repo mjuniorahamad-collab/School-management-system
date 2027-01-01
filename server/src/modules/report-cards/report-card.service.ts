@@ -3,6 +3,7 @@ import { badRequestError, notFoundError, serviceUnavailableError } from "../../l
 import { getPrisma } from "../../lib/database.js"
 import { lockReportCardStudentScopeForUpdate, lockStudentEnrollmentForUpdate } from "../../lib/db-locks.js"
 import { getStudentAttendanceValidity } from "../attendance/attendance-validity.service.js"
+import { recordAudit } from "../audit-logs/audit-log.service.js"
 import { readBranding, readReportCardSignatories, readRequireReportCardPdfArchive } from "../../lib/school-settings.js"
 import type { GenerateReportCardInput, ListReportCardsInput } from "./report-card.api.schema.js"
 import { computeAnnualReport } from "./report-card.aggregation.js"
@@ -75,6 +76,16 @@ async function requirePrisma(): Promise<PrismaClient> {
   const prisma = await getPrisma()
   if (!prisma) throw serviceUnavailableError("Database is not configured")
   return prisma
+}
+
+/**
+ * Audit attribution for lifecycle rows: the actor snapshot already carries the
+ * token role claims, so no extra membership lookup is needed inside the
+ * transaction.
+ */
+function reportCardAuditActor(actor: ReportCardActor) {
+  const role = actor.roles.includes("SUPER_ADMIN") ? "SUPER_ADMIN" : (actor.roles[0] ?? "USER")
+  return { id: actor.userId, name: actor.name, email: actor.email, role }
 }
 
 /** Deterministic string ordering (independent of locale). */
@@ -874,6 +885,26 @@ async function publishInTransaction(tx: DbClient, id: string, actor: ReportCardA
     throw reportCardInvalidStateError("Only a draft report card can be published")
   }
 
+  const auditActor = reportCardAuditActor(actor)
+  await recordAudit(tx, {
+    schoolId,
+    actorId: auditActor.id,
+    actorName: auditActor.name,
+    actorRole: auditActor.role,
+    actorEmail: auditActor.email,
+    action: "PUBLISH",
+    entityType: "REPORT_CARD",
+    entityId: card.id,
+    summary: `Published report card version ${card.version}`,
+    metadata: {
+      version: card.version,
+      studentId: card.studentId,
+      academicSessionId: card.academicSessionId,
+      snapshotHash: card.snapshotHash,
+    },
+    diff: { fields: [{ field: "status", before: "DRAFT", after: "PENDING_ARCHIVE" }] },
+  })
+
   const published = await tx.reportCard.findFirst({
     where: { id, schoolId },
     include: REPORT_CARD_DETAIL_INCLUDE,
@@ -902,9 +933,8 @@ async function publishInTransaction(tx: DbClient, id: string, actor: ReportCardA
  * Repeating the call is idempotent: an already ISSUED card is returned without
  * re-stamping `issuedAt`.
  *
- * No audit row is written here: `AuditEntityType` has no `REPORT_CARD` value and
- * this milestone is migration-free. Who issued the version is recoverable from
- * `issuedAt`; lifecycle audit rows are added together with the VOID/portal work.
+ * An `ISSUE` audit row (entity `REPORT_CARD`) is written in the same transaction
+ * as the status flip, so an issued version can always be traced to its actor.
  */
 export async function issueReportCard(id: string, actor: ReportCardActor) {
   const prisma = await requirePrisma()
@@ -983,10 +1013,133 @@ async function issueInTransaction(tx: DbClient, id: string, actor: ReportCardAct
     data: { status: "SUPERSEDED" },
   })
 
+  const auditActor = reportCardAuditActor(actor)
+  await recordAudit(tx, {
+    schoolId,
+    actorId: auditActor.id,
+    actorName: auditActor.name,
+    actorRole: auditActor.role,
+    actorEmail: auditActor.email,
+    action: "ISSUE",
+    entityType: "REPORT_CARD",
+    entityId: card.id,
+    summary: `Issued report card version ${card.version}`,
+    metadata: {
+      version: card.version,
+      studentId: card.studentId,
+      academicSessionId: card.academicSessionId,
+      snapshotHash: card.snapshotHash,
+    },
+    diff: { fields: [{ field: "status", before: "PENDING_ARCHIVE", after: "ISSUED" }] },
+  })
+
   const issued = await tx.reportCard.findFirst({
     where: { id: card.id, schoolId },
     include: REPORT_CARD_DETAIL_INCLUDE,
   })
   if (!issued) throw reportCardNotFoundError()
   return issued
+}
+
+/**
+ * Voids an ISSUED version (docs/report-card.md: `ISSUED` → `VOID`). Voiding is
+ * the only legal exit from ISSUED besides being superseded by a newer issue; a
+ * voided version is never deleted and its PDF archive stays available to the
+ * school for reference. A VOID card is no longer served by the parent portal.
+ *
+ * Serialized on the same student-scope row lock as publish/issue/attach, with a
+ * status-guarded update, so a concurrent issue/void cannot interleave. A
+ * required reason is stored on the card (who/when/why) and the transition is
+ * audited in the same transaction.
+ */
+export async function voidReportCard(id: string, actor: ReportCardActor, reason: string) {
+  const prisma = await requirePrisma()
+  return prisma.$transaction((tx) => voidInTransaction(tx, id, actor, reason))
+}
+
+async function voidInTransaction(
+  tx: DbClient,
+  id: string,
+  actor: ReportCardActor,
+  reason: string,
+) {
+  const schoolId = actor.schoolId
+
+  const scope = await tx.reportCard.findFirst({
+    where: { id, schoolId },
+    select: { academicSessionId: true, studentId: true },
+  })
+  if (!scope) throw reportCardNotFoundError()
+
+  await lockReportCardStudentScopeForUpdate(tx, {
+    schoolId,
+    academicSessionId: scope.academicSessionId,
+    studentId: scope.studentId,
+  })
+
+  const card = await tx.reportCard.findFirst({
+    where: { id, schoolId },
+    select: {
+      id: true,
+      version: true,
+      status: true,
+      academicSessionId: true,
+      studentId: true,
+      snapshotHash: true,
+    },
+  })
+  if (!card) throw reportCardNotFoundError()
+  if (card.status !== "ISSUED") {
+    throw reportCardInvalidStateError(
+      `Only an issued report card can be voided (current status: ${card.status})`,
+    )
+  }
+
+  const voidedAt = new Date()
+  const updated = await tx.reportCard.updateMany({
+    where: { id: card.id, schoolId, status: "ISSUED" },
+    data: { status: "VOID", voidedAt, voidedByUserId: actor.userId, voidReason: reason },
+  })
+  if (updated.count === 0) {
+    const current = await tx.reportCard.findFirst({
+      where: { id: card.id, schoolId },
+      select: { status: true },
+    })
+    throw reportCardInvalidStateError(
+      `Only an issued report card can be voided (current status: ${current?.status ?? "unknown"})`,
+    )
+  }
+
+  const auditActor = reportCardAuditActor(actor)
+  await recordAudit(tx, {
+    schoolId,
+    actorId: auditActor.id,
+    actorName: auditActor.name,
+    actorRole: auditActor.role,
+    actorEmail: auditActor.email,
+    action: "STATUS_CHANGE",
+    entityType: "REPORT_CARD",
+    entityId: card.id,
+    summary: `Voided report card version ${card.version}`,
+    metadata: {
+      version: card.version,
+      studentId: card.studentId,
+      academicSessionId: card.academicSessionId,
+      snapshotHash: card.snapshotHash,
+      reason,
+    },
+    diff: {
+      fields: [
+        { field: "status", before: "ISSUED", after: "VOID" },
+        { field: "voidReason", after: reason },
+      ],
+    },
+  })
+
+  const voided = await tx.reportCard.findFirst({
+    where: { id: card.id, schoolId },
+    include: REPORT_CARD_DETAIL_INCLUDE,
+  })
+  if (!voided) throw reportCardNotFoundError()
+  return voided
 }
