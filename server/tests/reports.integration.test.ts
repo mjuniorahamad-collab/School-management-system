@@ -409,7 +409,7 @@ describe.skipIf(!TEST_DATABASE_URL)("Reports API (integration)", () => {
       "RPT-INV-003",
       600,
       grade3Placement,
-      [{ installmentNo: 1, label: "Term 1", dueISO: "2026-12-31", amount: 600, paid: 0 }],
+      [{ installmentNo: 1, label: "Term 1", dueISO: "2099-12-31", amount: 600, paid: 0 }],
     )
     FIXTURES.invoice3Id = inv3.id
 
