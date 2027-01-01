@@ -25,6 +25,7 @@ const { useAuthMock, useStudent, feesCardSpy, canCalls } = vi.hoisted(() => ({
 
 vi.mock("react-router-dom", () => ({
   useParams: () => ({ id: "stu-1" }),
+  useLocation: () => ({ pathname: "/students/stu-1" }),
   Link: ({ children }: { children: React.ReactNode }) => children,
 }))
 
