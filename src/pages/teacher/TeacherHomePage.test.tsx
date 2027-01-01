@@ -123,8 +123,8 @@ describe("TeacherHomePage", () => {
   it("shows a loading skeleton while the profile loads", () => {
     renderPage({ data: undefined, isPending: true })
 
-    expect(screen.getByText("My profile")).toBeNull()
-    expect(screen.getByText("Mathematics (MAT)")).toBeNull()
+    expect(screen.queryByText("My profile")).toBeNull()
+    expect(screen.queryByText("Mathematics (MAT)")).toBeNull()
   })
 
   it("shows an error state with a retry", () => {
