@@ -1,4 +1,4 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { Link, Navigate } from "react-router-dom"
 import {
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   FileText,
   GraduationCap,
   Library,
+  Maximize2,
   MessageSquare,
   Presentation,
   ShieldCheck,
@@ -19,6 +20,13 @@ import { useAuth } from "@/auth/useAuth"
 import { defaultLandingPath } from "@/auth/routing"
 import { branding } from "@/config/branding"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 interface Feature {
   icon: LucideIcon
@@ -72,25 +80,75 @@ const FEATURES: Feature[] = [
 const SCREENSHOTS = [
   {
     src: "/screenshots/dashboard.webp",
+    largeSrc: "/screenshots/dashboard-large.avif",
     title: "Dashboard",
     description: "Students, teachers, attendance, fee collection and top classes at a glance.",
   },
   {
     src: "/screenshots/students.webp",
+    largeSrc: "/screenshots/students-large.avif",
     title: "Students",
     description: "Searchable student records with class, section, guardian and admission details.",
   },
   {
     src: "/screenshots/attendance.webp",
+    largeSrc: "/screenshots/attendance-large.avif",
     title: "Attendance",
     description: "Load the class roster, mark present, absent or late, and save in one go.",
   },
   {
     src: "/screenshots/fees.webp",
+    largeSrc: "/screenshots/fees-large.avif",
     title: "Fees",
     description: "Invoices with paid, balance and overdue status for every student.",
   },
 ]
+
+function ScreenshotLightbox({
+  shot,
+  onClose,
+}: {
+  shot: (typeof SCREENSHOTS)[number] | null
+  onClose: () => void
+}) {
+  return (
+    <Dialog open={shot !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        showCloseButton={false}
+        overlayClassName="bg-black/70 backdrop-blur-sm"
+        className="max-w-[calc(100%-2rem)] gap-0 overflow-hidden p-2 sm:max-w-4xl sm:p-3"
+      >
+        {shot && (
+          <>
+            <DialogTitle className="sr-only">{shot.title} screenshot</DialogTitle>
+            <DialogDescription className="sr-only">{shot.description}</DialogDescription>
+            <img
+              src={shot.largeSrc}
+              alt={`${shot.title} screen in ${branding.schoolName}`}
+              width={768}
+              height={480}
+              className="w-full rounded-lg border"
+            />
+            <div className="px-2 pb-1 pt-3">
+              <h3 className="text-sm font-semibold">{shot.title}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">{shot.description}</p>
+            </div>
+            <DialogClose asChild>
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                className="absolute right-4 top-4 rounded-full shadow-card"
+              >
+                <Maximize2 className="size-4 rotate-45" aria-hidden="true" />
+                <span className="sr-only">Close</span>
+              </Button>
+            </DialogClose>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  )
+}
 
 const STEPS = [
   {
@@ -113,6 +171,7 @@ const STEPS = [
 
 export default function LandingPage() {
   const { user, isLoading } = useAuth()
+  const [activeShot, setActiveShot] = useState<(typeof SCREENSHOTS)[number] | null>(null)
 
   useEffect(() => {
     document.title = branding.schoolName
@@ -198,26 +257,40 @@ export default function LandingPage() {
           </div>
           <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
             {SCREENSHOTS.map((shot) => (
-              <figure
-                key={shot.title}
-                className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
-              >
-                <img
-                  src={shot.src}
-                  alt={`${shot.title} screen in ${branding.schoolName}`}
-                  width={768}
-                  height={480}
-                  loading="lazy"
-                  className="aspect-[16/10] w-full border-b object-cover object-top"
-                />
-                <figcaption className="p-4">
-                  <h3 className="text-sm font-semibold">{shot.title}</h3>
-                  <p className="mt-1 text-sm text-muted-foreground">{shot.description}</p>
-                </figcaption>
+              <figure key={shot.title} className="group relative">
+                <button
+                  type="button"
+                  onClick={() => setActiveShot(shot)}
+                  aria-label={`Open ${shot.title} screenshot in large view`}
+                  className="block w-full cursor-zoom-in overflow-hidden rounded-xl bg-card text-left ring-1 ring-foreground/10 transition hover:ring-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <img
+                    src={shot.src}
+                    alt={`${shot.title} screen in ${branding.schoolName}`}
+                    width={768}
+                    height={480}
+                    loading="lazy"
+                    className="aspect-[16/10] w-full border-b object-cover object-top transition duration-200 group-hover:brightness-95"
+                  />
+                  <span className="block p-4">
+                    <span className="block text-sm font-semibold">{shot.title}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">
+                      {shot.description}
+                    </span>
+                  </span>
+                </button>
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-background/90 text-foreground opacity-0 shadow-card transition group-hover:opacity-100 group-focus-visible:opacity-100"
+                >
+                  <Maximize2 className="size-4" />
+                </span>
               </figure>
             ))}
           </div>
         </section>
+
+        <ScreenshotLightbox shot={activeShot} onClose={() => setActiveShot(null)} />
 
         {/* Features */}
         <section className="border-y bg-muted/40 py-16">
