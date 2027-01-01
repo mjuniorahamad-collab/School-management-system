@@ -243,8 +243,21 @@ describe("issueReportCard — serialization", () => {
     expect(sql).toContain('"studentId" = ?')
   })
 
-  it("never writes an audit row (no REPORT_CARD audit entity in this milestone)", async () => {
+  it("writes an ISSUE audit row for the REPORT_CARD entity in the same transaction", async () => {
     const harness = makeHarness()
+    await issueReportCard(CARD_ID, ACTOR)
+    expect(harness.auditCreate).toHaveBeenCalledTimes(1)
+    const input = harness.auditCreate.mock.calls[0]?.[0] as {
+      data: { action: string; entityType: string; entityId: string; summary: string }
+    }
+    expect(input.data.action).toBe("ISSUE")
+    expect(input.data.entityType).toBe("REPORT_CARD")
+    expect(input.data.entityId).toBe(CARD_ID)
+    expect(input.data.summary).toContain("version")
+  })
+
+  it("does not write an audit row when the card is already ISSUED (idempotent)", async () => {
+    const harness = makeHarness({ cardReads: [cardFixture({ status: "ISSUED" })] })
     await issueReportCard(CARD_ID, ACTOR)
     expect(harness.auditCreate).not.toHaveBeenCalled()
   })

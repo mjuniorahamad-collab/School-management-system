@@ -11,6 +11,7 @@ import { portalChildPhotoUrl } from "@/lib/photoUrl"
 import { AttendanceSection } from "@/components/portal/AttendanceSection"
 import { FeesSection } from "@/components/portal/FeesSection"
 import { ResultsSection } from "@/components/portal/ResultsSection"
+import { ReportCardsSection } from "@/components/portal/ReportCardsSection"
 import { TasksSection } from "@/components/portal/TasksSection"
 import { TransportSection } from "@/components/portal/TransportSection"
 import { LibrarySection } from "@/components/portal/LibrarySection"
@@ -70,6 +71,7 @@ export function PortalChildPage() {
               <TabsTrigger value="attendance">Attendance</TabsTrigger>
               <TabsTrigger value="fees">Fees</TabsTrigger>
               <TabsTrigger value="results">Results</TabsTrigger>
+              <TabsTrigger value="reportCards">Report Cards</TabsTrigger>
               <TabsTrigger value="tasks">Homework & Assignments</TabsTrigger>
               <TabsTrigger value="transport">Transport</TabsTrigger>
               <TabsTrigger value="library">Library</TabsTrigger>
@@ -124,6 +126,9 @@ export function PortalChildPage() {
             </TabsContent>
             <TabsContent value="results">
               <ResultsSection studentId={data.id} />
+            </TabsContent>
+            <TabsContent value="reportCards">
+              <ReportCardsSection studentId={data.id} />
             </TabsContent>
             <TabsContent value="tasks">
               <TasksSection studentId={data.id} />

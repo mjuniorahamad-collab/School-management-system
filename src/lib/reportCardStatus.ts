@@ -140,6 +140,11 @@ export function canIssueReportCard(status: string | null | undefined): boolean {
   return status === "PENDING_ARCHIVE"
 }
 
+/** Only an ISSUED card can be voided. */
+export function canVoidReportCard(status: string | null | undefined): boolean {
+  return status === "ISSUED"
+}
+
 /**
  * An archive may be attached unless the version is a DRAFT (publish first) or
  * already SUPERSEDED/VOID (§9.6).

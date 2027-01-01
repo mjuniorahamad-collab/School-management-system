@@ -335,6 +335,7 @@ model User {
   updatedReportCardSchemes     ReportCardScheme[]     @relation("ReportCardSchemeUpdatedBy")
   createdReportCards           ReportCard[]           @relation("ReportCardCreatedBy")
   publishedReportCards         ReportCard[]           @relation("ReportCardPublishedBy")
+  voidedReportCards            ReportCard[]           @relation("ReportCardVoidedBy")
   uploadedReportCardArtifacts  ReportCardArtifact[]    @relation("ReportCardArtifactUploadedBy")
   confirmedReportCardArtifacts ReportCardArtifact[]    @relation("ReportCardArtifactConfirmedBy")
 
@@ -2076,6 +2077,7 @@ enum AuditEntityType {
   STUDENT_ENROLLMENT_PERIOD
   ATTENDANCE_REGISTER
   REPORT_CARD_SCHEME
+  REPORT_CARD
 }
 
 model AuditLog {
@@ -2846,6 +2848,9 @@ model ReportCard {
   snapshotHash            String?
   publishedAt             DateTime?
   issuedAt                DateTime?
+  voidedAt                DateTime?
+  voidedByUserId          String?
+  voidReason              String?
   supersedesReportCardId  String?
   reissueReason           String?
   createdByUserId         String?
@@ -2863,6 +2868,7 @@ model ReportCard {
   supersededBy    ReportCard[]    @relation("ReportCardSupersedes")
   createdByUser   User?           @relation("ReportCardCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
   publishedByUser User?           @relation("ReportCardPublishedBy", fields: [publishedByUserId], references: [id], onDelete: SetNull)
+  voidedByUser    User?           @relation("ReportCardVoidedBy", fields: [voidedByUserId], references: [id], onDelete: SetNull)
 
   subjects        ReportCardSubject[]
   examResolutions ReportCardExamResolution[]

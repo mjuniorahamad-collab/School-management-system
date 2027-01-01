@@ -15,6 +15,7 @@ import {
   listReportCardsSchema,
   reportCardAttendanceReadinessQuerySchema,
   reportCardAttendanceValidityQuerySchema,
+  voidReportCardSchema,
 } from "./report-card.api.schema.js"
 import { getAttendanceValidityForStudent } from "../attendance/attendance-validity.service.js"
 import { getAttendanceReadinessForSchool } from "../attendance/attendance-readiness.service.js"
@@ -100,6 +101,17 @@ export const issueReportCardHandler: RequestHandler = async (req, res) => {
   const actor = requireAuth(req)
   const issued = await reportCardService.issueReportCard(routeParam(req.params.id), actor)
   res.json(ok(issued))
+}
+
+export const voidReportCardHandler: RequestHandler = async (req, res) => {
+  const input = parseWithZod(voidReportCardSchema, req.body, "Invalid report card void data")
+  const actor = requireAuth(req)
+  const voided = await reportCardService.voidReportCard(
+    routeParam(req.params.id),
+    actor,
+    input.reason,
+  )
+  res.json(ok(voided))
 }
 
 interface UploadedFile {

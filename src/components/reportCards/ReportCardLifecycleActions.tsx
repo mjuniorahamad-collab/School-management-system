@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Download, FileUp, Send, Stamp } from "lucide-react"
+import { Ban, Download, FileUp, Send, Stamp } from "lucide-react"
 import { useAuth } from "@/auth/useAuth"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -11,14 +11,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
 import { AttachReportCardArchiveDialog } from "@/components/reportCards/AttachReportCardArchiveDialog"
-import { useIssueReportCard, usePublishReportCard } from "@/hooks/useReportCardMutations"
+import {
+  useIssueReportCard,
+  usePublishReportCard,
+  useVoidReportCard,
+} from "@/hooks/useReportCardMutations"
 import { API_BASE_URL } from "@/lib/apiClient"
 import { canDownloadReportCardArchive } from "@/lib/reportCardLifecycle"
 import {
   canAttachReportCardArchive,
   canIssueReportCard,
   canPublishReportCard,
+  canVoidReportCard,
 } from "@/lib/reportCardStatus"
 import { buildReportCardArchiveUrl } from "@/services/reportCardService"
 import type { ReportCardDetail } from "@/types/reportCard"
@@ -51,18 +57,36 @@ export function ReportCardLifecycleActions({ card }: { card: ReportCardDetail })
   const { can } = useAuth()
   const [attachOpen, setAttachOpen] = useState(false)
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null)
+  const [voidOpen, setVoidOpen] = useState(false)
+  const [voidReason, setVoidReason] = useState("")
 
   const publishMutation = usePublishReportCard()
   const issueMutation = useIssueReportCard()
+  const voidMutation = useVoidReportCard()
 
   const canPublish = can("report-cards:publish") && canPublishReportCard(card.status)
   const canIssue = can("report-cards:publish") && canIssueReportCard(card.status)
+  const canVoid = can("report-cards:publish") && canVoidReportCard(card.status)
   const canAttach = can("report-cards:archive") && canAttachReportCardArchive(card.status)
   const canDownload = can("report-cards:view") && canDownloadReportCardArchive(card.status)
 
-  if (!canPublish && !canIssue && !canAttach && !canDownload) return null
+  if (!canPublish && !canIssue && !canVoid && !canAttach && !canDownload) return null
 
   const isConfirming = publishMutation.isPending || issueMutation.isPending
+  const trimmedVoidReason = voidReason.trim()
+
+  const handleVoid = () => {
+    if (trimmedVoidReason.length < 3) return
+    voidMutation.mutate(
+      { id: card.id, reason: trimmedVoidReason },
+      {
+        onSuccess: () => {
+          setVoidOpen(false)
+          setVoidReason("")
+        },
+      },
+    )
+  }
 
   const handleConfirm = () => {
     if (confirmAction === "publish") {
@@ -96,6 +120,17 @@ export function ReportCardLifecycleActions({ card }: { card: ReportCardDetail })
             </Button>
           )}
 
+          {canVoid && (
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => setVoidOpen(true)}
+            >
+              <Ban className="size-4" aria-hidden="true" />
+              Void
+            </Button>
+          )}
+
           {canAttach && (
             <Button variant="outline" onClick={() => setAttachOpen(true)}>
               <FileUp className="size-4" aria-hidden="true" />
@@ -122,6 +157,8 @@ export function ReportCardLifecycleActions({ card }: { card: ReportCardDetail })
             "This version is issued. Re-attaching replaces the stored artifact; corrections require a new version."}
           {card.status === "SUPERSEDED" &&
             "This version was superseded by a newer one. Its PDF archive remains available for reference."}
+          {card.status === "VOID" &&
+            "This version is void and is no longer shown in the parent portal. Its PDF archive remains available for reference."}
         </p>
       </CardContent>
 
@@ -150,6 +187,48 @@ export function ReportCardLifecycleActions({ card }: { card: ReportCardDetail })
                 : confirmAction
                   ? CONFIRM_COPY[confirmAction].label
                   : ""}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={voidOpen} onOpenChange={(open) => !open && setVoidOpen(false)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Void this report card?</DialogTitle>
+            <DialogDescription>
+              Voiding marks this issued version as cancelled. It is removed from the parent portal,
+              but its PDF archive stays available for school records. This cannot be reversed.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="report-card-void-reason" className="text-sm font-medium text-foreground">
+              Reason
+            </label>
+            <Textarea
+              id="report-card-void-reason"
+              value={voidReason}
+              onChange={(event) => setVoidReason(event.target.value)}
+              placeholder="Why is this report card being voided?"
+              maxLength={500}
+            />
+          </div>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setVoidOpen(false)}
+              disabled={voidMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={handleVoid}
+              disabled={voidMutation.isPending || trimmedVoidReason.length < 3}
+            >
+              {voidMutation.isPending ? "Voiding…" : "Void report card"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -253,6 +253,9 @@ export interface ReportCard {
   snapshotHash: string | null
   publishedAt: string | null
   issuedAt: string | null
+  voidedAt: string | null
+  voidedByUserId: string | null
+  voidReason: string | null
   supersedesReportCardId: string | null
   reissueReason: string | null
   createdByUserId: string | null

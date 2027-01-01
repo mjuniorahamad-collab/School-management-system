@@ -26,6 +26,13 @@ export const generateReportCardSchema = z
   })
   .strict()
 
+/** Voiding requires an explicit reason stored on the card and in the audit trail. */
+export const voidReportCardSchema = z
+  .object({
+    reason: z.string().trim().min(3, "A reason of at least 3 characters is required").max(500),
+  })
+  .strict()
+
 export const listReportCardsSchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -46,6 +53,7 @@ export const reportCardAttendanceReadinessQuerySchema = z.object({
 })
 
 export type GenerateReportCardInput = z.infer<typeof generateReportCardSchema>
+export type VoidReportCardInput = z.infer<typeof voidReportCardSchema>
 export type ListReportCardsInput = z.infer<typeof listReportCardsSchema>
 export type ReportCardAttendanceValidityQuery = z.infer<
   typeof reportCardAttendanceValidityQuerySchema
