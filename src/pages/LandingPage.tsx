@@ -69,6 +69,29 @@ const FEATURES: Feature[] = [
   },
 ]
 
+const SCREENSHOTS = [
+  {
+    src: "/screenshots/dashboard.webp",
+    title: "Dashboard",
+    description: "Students, teachers, attendance, fee collection and top classes at a glance.",
+  },
+  {
+    src: "/screenshots/students.webp",
+    title: "Students",
+    description: "Searchable student records with class, section, guardian and admission details.",
+  },
+  {
+    src: "/screenshots/attendance.webp",
+    title: "Attendance",
+    description: "Load the class roster, mark present, absent or late, and save in one go.",
+  },
+  {
+    src: "/screenshots/fees.webp",
+    title: "Fees",
+    description: "Invoices with paid, balance and overdue status for every student.",
+  },
+]
+
 const STEPS = [
   {
     title: "Create your school account",
@@ -160,6 +183,39 @@ export default function LandingPage() {
                 Works on desktop and mobile
               </li>
             </ul>
+          </div>
+        </section>
+
+        {/* Screenshots */}
+        <section className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-20">
+          <div className="mx-auto max-w-2xl text-center">
+            <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+              See it in action
+            </h2>
+            <p className="mt-3 text-muted-foreground">
+              Real screens from the app — the same pages your team will use every day.
+            </p>
+          </div>
+          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            {SCREENSHOTS.map((shot) => (
+              <figure
+                key={shot.title}
+                className="overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+              >
+                <img
+                  src={shot.src}
+                  alt={`${shot.title} screen in ${branding.schoolName}`}
+                  width={768}
+                  height={480}
+                  loading="lazy"
+                  className="aspect-[16/10] w-full border-b object-cover object-top"
+                />
+                <figcaption className="p-4">
+                  <h3 className="text-sm font-semibold">{shot.title}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">{shot.description}</p>
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </section>
 
